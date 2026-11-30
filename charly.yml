@@ -421,13 +421,13 @@ check-pipeline-local:
                       description: a plan that pauses on an approval
                       stage:
                         ask:
-                          prompt: approve this run
-                          answer: {}
+                          ask:
+                            prompt: approve this run
+                            answer: {}
                   YAML
                   rc=0
-                  # `approval` is an EXECUTION ARM (the arms are run|pipeline|workflow|parallel|
-                  # for_each|input|plan|charly|approval), so a gate step carries it ALONE:
-                  # pairing it with `run:` is the "2 execution arms set" error pinned above.
+                  # A stage sets EXACTLY ONE arm (step | pipeline | deployment | ask), so the
+                  # ask stage below carries the `ask` arm ALONE — never paired with a step.
                   CHARLY_PROJECT_DIR="$d" ${CHARLY_BIN} pipeline run gate-plan > "$d/run.out" 2>&1 || rc=1
                   grep -q 'ran via workflow:lobster — status=needs_approval' "$d/run.out" || rc=1
                   grep -q 'an approval is pending' "$d/run.out" || rc=1
@@ -459,8 +459,9 @@ check-pipeline-local:
                       description: a plan that pauses on an approval
                       stage:
                         ask:
-                          prompt: approve this run
-                          answer: {}
+                          ask:
+                            prompt: approve this run
+                            answer: {}
                   YAML
                   rc=0
                   CHARLY_PROJECT_DIR="$d" ${CHARLY_BIN} pipeline run gate-plan > "$d/run.out" 2>&1 || rc=1
@@ -488,8 +489,9 @@ check-pipeline-local:
                       description: an ask lowering probe
                       stage:
                         ask:
-                          prompt: approve this run
-                          answer: {}
+                          ask:
+                            prompt: approve this run
+                            answer: {}
                   YAML
                   rc=0
                   CHARLY_PROJECT_DIR="$d" CHARLY_BIN=${CHARLY_BIN} ${CHARLY_BIN} pipeline run gate-plan --dry-run > "$d/run.out" 2>&1 || rc=1
