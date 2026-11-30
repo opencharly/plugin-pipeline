@@ -180,13 +180,13 @@ func loadEntity(name string, ex *sdk.Executor) (params.Pipeline, error) {
 		// The registrar makes an authored `<word>: <scalar>` plugin-verb sugar desugarable:
 		// the scalar shorthand needs the verb's PRIMARY field, and `Primaries` is that
 		// registry-derived DATA. Without a host executor no registry is asked, so the empty
-		// registrar stands.
-		//
-		// MEASURED, and it contradicts what this comment used to say: an empty registrar does
-		// NOT make a scalar sugar "fail loudly". `TestDecodePipelineInputResolvesScalarSugarWithAPrimary`
-		// decodes the same document with `spec.Threaded{}` and gets NO error — the word is carried
-		// and any failure surfaces later, at execution. The claim is corrected here rather than
-		// parked in an issue (R1: a comment its own test disproves is a defect in the diff).
+		// registrar stands — and a SCALAR sugar is then REFUSED ("declares no primary field"),
+		// while a MAP sugar decodes either way. MEASURED by TestLoadEntityThreadsTheRegistrar,
+		// which drives THIS branch: with the executor the step becomes
+		// plugin/plugin_input {target: localhost}; with nil the same fresh document is refused.
+		// (The earlier version of this comment, and the test beside it, were both wrong: that
+		// test re-decoded an ALREADY-MUTATED node, so its "no registrar" half never ran the
+		// desugar.)
 		threaded := spec.Threaded{}
 		if ex != nil {
 			threaded = loaderkit.LoaderThreadedViaExecutor(context.Background(), ex)

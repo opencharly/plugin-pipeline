@@ -1,23 +1,30 @@
 package pluginpipeline
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/opencharly/sdk"
+	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
-	"gopkg.in/yaml.v3"
+	"google.golang.org/grpc"
 )
 
-// TestDecodePipelineInputResolvesScalarSugarWithAPrimary is the test that FAILS without the threaded
-// registrar, and it exists because the FIRST version of this PR had none: every caller passed
-// `loadEntity(..., nil)`, so the `if ex != nil` branch and a NON-EMPTY registrar were never exercised
-// — the capability the file table claims was asserted only in prose.
+// entity_threaded_test.go — the registerer seam in `loadEntity(name, ex)`.
 //
-// The registrar's job is the scalar sugar: an authored `<verb>: <scalar>` desugars using that verb's
-// PRIMARY field. With an empty registrar the same document must fail LOUDLY rather than being
-// silently dropped (the trap this file's own comment names), so both halves are asserted here.
-func TestDecodePipelineInputResolvesScalarSugarWithAPrimary(t *testing.T) {
-	path := "inline-entity-threaded-test"
-	src := `probe:
+// `loadEntity` calls loaderkit.LoaderThreadedViaExecutor when a host executor is attached, and
+// that registrar is what makes an authored `<word>: <scalar>` plugin-verb sugar desugarable: the
+// scalar shorthand needs the verb's PRIMARY field (registry-derived DATA). The predecessor of this
+// file called `decodePipelineInput` directly and re-used the SAME yaml node for both halves, so its
+// "without a registrar" half re-decoded an already-desugared document and never exercised the
+// empty registrar at all — a test that could not fail. This one drives the real branch.
+
+const scalarSugarEntity = `probe:
     pipeline:
         description: a probe whose step uses a scalar-sugar verb
         stage:
@@ -27,46 +34,72 @@ func TestDecodePipelineInputResolvesScalarSugarWithAPrimary(t *testing.T) {
                         - check: the probe answers
                           probepluginverb: localhost
 `
-	var doc yaml.Node
-	if err := yaml.Unmarshal([]byte(src), &doc); err != nil {
-		t.Fatalf("parse the fixture: %v", err)
-	}
-	var root map[string]yaml.Node
-	if err := doc.Decode(&root); err != nil {
-		t.Fatalf("decode the document: %v", err)
-	}
-	entity, ok := root["probe"]
-	if !ok {
-		t.Fatal("the fixture carries no `probe:` entity")
-	}
-	var m map[string]yaml.Node
-	if err := entity.Decode(&m); err != nil {
-		t.Fatalf("decode the entity map: %v", err)
-	}
-	body, ok := m["pipeline"]
-	if !ok {
-		t.Fatal("the entity carries no pipeline: node")
-	}
 
-	// WITH the registrar: `http: localhost` (a scalar) desugars through `http`'s primary field.
-	threaded := spec.Threaded{
+// fakeLoaderThreadedClient answers the ONE HostBuild seam the registrar needs. The embedded
+// interface keeps every other reverse-channel method out of scope: a call to any of them panics
+// with a nil dereference, which is the correct signal that the test drove an unmodelled seam.
+type fakeLoaderThreadedClient struct {
+	pb.ExecutorServiceClient
+	threaded spec.Threaded
+}
+
+func (f *fakeLoaderThreadedClient) HostBuild(_ context.Context, in *pb.HostBuildRequest, _ ...grpc.CallOption) (*pb.HostBuildReply, error) {
+	if in.GetKind() != "loader-threaded" {
+		return nil, fmt.Errorf("unexpected HostBuild kind %q", in.GetKind())
+	}
+	b, err := json.Marshal(f.threaded)
+	if err != nil {
+		return nil, err
+	}
+	return &pb.HostBuildReply{ResultJson: b}, nil
+}
+
+// TestLoadEntityThreadsTheRegistrar is the failing-without-it test for `entity.go`'s
+// `if ex != nil { threaded = loaderkit.LoaderThreadedViaExecutor(...) }` branch:
+//
+//   - WITH a non-nil executor the scalar sugar is rewritten to the primary-keyed
+//     plugin/plugin_input pair — the capability the file table claims;
+//   - WITHOUT one the SAME FRESH document is refused by the desugar, so deleting the
+//     threading branch makes this test fail.
+func TestLoadEntityThreadsTheRegistrar(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "charly.yml"), []byte(scalarSugarEntity), 0o644); err != nil {
+		t.Fatalf("write the fixture project: %v", err)
+	}
+	t.Setenv("CHARLY_PROJECT_DIR", dir)
+
+	ex := sdk.NewInProcExecutor(&fakeLoaderThreadedClient{threaded: spec.Threaded{
 		Primaries:        map[string]string{"probepluginverb": "target"},
 		Kinds:            map[string]bool{},
 		DeploySubstrates: map[string]bool{},
-	}
-	got, err := decodePipelineInput("probe", path, body, threaded)
+	}})
+	got, err := loadEntity("probe", ex)
 	if err != nil {
-		t.Fatalf("a scalar sugar with a DECLARED primary must desugar, got: %v", err)
+		t.Fatalf("loadEntity with a threaded registrar must resolve the scalar sugar: %v", err)
 	}
-	if len(got.Stage) != 1 {
-		t.Fatalf("decoded %d stages, want 1", len(got.Stage))
+	stage, ok := got.Stage["only"]
+	if !ok {
+		t.Fatalf("decoded stages = %v, want the `only` stage", got.Stage)
+	}
+	if len(stage.Step.Step) != 1 {
+		t.Fatalf("decoded %d steps, want 1", len(stage.Step.Step))
+	}
+	step := stage.Step.Step[0]
+	if step.Plugin != "probepluginverb" {
+		t.Fatalf("the scalar sugar was not rewritten to plugin: probepluginverb (Plugin=%q)", step.Plugin)
+	}
+	if v, ok := step.PluginInput["target"]; !ok || v != "localhost" {
+		t.Fatalf("the primary-keyed input is missing: want {target: localhost}, got %#v", step.PluginInput)
 	}
 
-	// WITHOUT it: measured, the SAME document still decodes — so the claim in `loadEntity`'s comment
-	// ("a scalar sugar fails LOUDLY instead of being silently dropped") is NOT what this code does at
-	// the decode boundary. Asserting the comment would have been a test that fails for the truth, so
-	// this pins the MEASURED behaviour and names the divergence, rather than hiding it.
-	if _, err := decodePipelineInput("probe", path, body, spec.Threaded{}); err != nil {
-		t.Fatalf("measured: a scalar sugar decodes even with no registrar (the comment claims otherwise); got err=%v", err)
+	// The SAME document, read FRESH, has no registrar here — and the desugar must refuse it.
+	// If the threading branch is removed, the FIRST half fails instead; either way the branch
+	// is load-bearing.
+	_, err = loadEntity("probe", nil)
+	if err == nil {
+		t.Fatal("a scalar sugar with no registrar must be refused: the empty registrar has no primary field")
+	}
+	if !strings.Contains(err.Error(), "declares no primary field") {
+		t.Fatalf("want the primary-field refusal, got: %v", err)
 	}
 }
