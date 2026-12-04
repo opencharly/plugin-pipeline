@@ -31,7 +31,7 @@ Canonical files:
   `pipeline-skill:` skill entity (declared in `candy/plugin-pipeline/charly.yml`).
 - `.github/workflows/ci.yml` — the repo's own `gofmt`/`vet`/`test` + the
   generated-params-reproducibility test (in-process, via `spec/schemaparams`).
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
 ## Load these skills first (R0)
