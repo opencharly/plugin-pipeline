@@ -80,7 +80,7 @@ validator has no `pipeline` verb and no eval lane.
   `pipeline-skill:` skill entity lives in `candy/plugin-pipeline/charly.yml`.
 - `.github/workflows/ci.yml` — the repo's own `gofmt`/`vet`/`test` + generated-
   params-reproducibility job.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
 
