@@ -296,7 +296,7 @@ type Pipeline struct {
 
 	Triggers []PipelineTrigger `yaml:"triggers,omitempty" json:"triggers,omitempty"`
 
-	// config — the former pipeline knobs (llm/media/report/skills/channels/gates/
+	// config — the pipeline knobs (llm/media/report/skills/channels/gates/
 	// repo/redo/agent), carried opaquely so a knob the engine does not know is not a
 	// schema change.
 	Config map[string]any `yaml:"config,omitempty" json:"config,omitempty"`
