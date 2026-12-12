@@ -19,15 +19,14 @@
 // class→route table over its own #ProviderClassNames, which only its own vocabulary
 // generator can extract.
 //
-// ONE NAME, ONE HOME. The six LLM definitions this file used to restate —
-// #LLMSpec, #LLMParams, #LLMResponseFormat, #LLMReasoning, #LLMStreamOptions and
+// ONE NAME, ONE HOME. The six LLM definitions — #LLMSpec, #LLMParams,
+// #LLMResponseFormat, #LLMReasoning, #LLMStreamOptions and
 // #LLMNamedToolChoice — are the CONTRACT module's
-// (`github.com/opencharly/spec/schema`). They are the vocabulary BOTH this engine's
-// agent stages and the `vision:` check verb author against, and they generate the
-// Go types (`spec.LLMSpec` / `spec.LLMParams`) the shared SDK `llmkit` client
-// consumes. This schema IMPORTS them; the structurally identical local copies are
-// DELETED, and the parity test that existed only to keep the copies honest retires
-// with them (R2 — one name, one home).
+// (`github.com/opencharly/spec/schema`). They are the vocabulary BOTH this
+// engine's agent stages and the `vision:` check verb author against, and they
+// generate the Go types (`spec.LLMSpec` / `spec.LLMParams`) the shared SDK
+// `llmkit` client consumes. This schema IMPORTS them and declares no copy (R2 —
+// one name, one home).
 //
 // THE IMPORT RESOLVES OFFLINE. It is the shape spec/schemacompose exists for: the
 // contract module is served from the spec Go module the binary already links — no
@@ -76,7 +75,7 @@ import "github.com/opencharly/spec/schema"
 
 // ── The LLM surface — the CONTRACT's definitions, imported ──────────────────
 //
-// The six definitions this file used to restate are declared once, in
+// The six LLM definitions are declared once, in
 // `github.com/opencharly/spec/schema`: #LLMSpec (the endpoint + connection config)
 // and #LLMParams (the general request-parameter block), plus the four companions
 // #LLMResponseFormat / #LLMReasoning / #LLMStreamOptions / #LLMNamedToolChoice.
@@ -203,15 +202,12 @@ import "github.com/opencharly/spec/schema"
 // "EXACTLY ONE ARM" IS A GO RULE (`workflowkit.ValidatePipeline`). The contract
 // records why it cannot be a CUE rule: both the arm spread and `or()` over the arms
 // fail that module's composition, so the arms are four OPTIONAL payload fields and
-// the exclusivity is validated, exactly as it was before this unit for the lobster
-// arms.
+// the exclusivity is validated.
 //
-// THERE IS NO LONGER A LOBSTER-STEP GRAMMAR HERE, and no `steps:` (hard cutover):
-// `steps:`, #PipelineStepBase, #PipelineStep, #PipelineArms, #PipelineFlow,
-// #PipelineSubStep, #PipelineParallel, #PipelineInput, #PipelineRetry and
-// #PipelineApproval are DELETED. The authored surface is the STAGE; the lobster IR
-// is what the LOWERING emits (steps/parallel/lanes are engine words now, never
-// authored ones). #Retry, #Lane, #StageWhen, #StageAsk and #Answer are the contract's.
+// THERE IS NO LOBSTER-STEP GRAMMAR HERE, and no `steps:`: the authored surface
+// is the STAGE; the lobster IR is what the LOWERING emits (steps/parallel/lanes
+// are engine words, never authored ones). #Retry, #Lane, #StageWhen, #StageAsk
+// and #Answer are the contract's.
 //
 // A STAGE'S `id` IS ITS KEY. D-KIND-3 makes a node's key its identity, so the map key
 // names the stage (`after:` refers to it) and the lowering uses it as the lobster
@@ -262,7 +258,7 @@ import "github.com/opencharly/spec/schema"
 	cwd?:        string & !=""
 	cost_limit?: number & >=0 @go(CostLimit)
 	triggers?:   [...#PipelineTrigger]
-	// config — the former pipeline knobs (llm/media/report/skills/channels/gates/
+	// config — the pipeline knobs (llm/media/report/skills/channels/gates/
 	// repo/redo/agent), carried opaquely so a knob the engine does not know is not a
 	// schema change.
 	config?:   {[string]: _} @go(Config,type=map[string]any)

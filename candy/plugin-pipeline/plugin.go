@@ -23,12 +23,10 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-const calver = "2026.251.0000"
-
 func NewProvider() pb.ProviderServer { return &provider{} }
 
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(calver, []sdk.ProvidedCapability{
+	return sdk.NewMeta([]sdk.ProvidedCapability{
 		{Class: "command", Word: "pipeline"},
 		{Class: "verb", Word: "pipeline"},
 		{Class: "kind", Word: "pipeline", InputDef: "#PipelineValue"},

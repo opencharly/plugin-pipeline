@@ -26,6 +26,11 @@ check-pipeline-app:
             - plugin-pipeline
             - '@github.com/opencharly/plugin-task/candy/plugin-task:v2026.276.1230'
 
+# Each temporary project declares the plugins it uses (D-PLUG-4): this plugin, so the `pipeline:` kind
+# loads, and the workflow engine it dispatches to.
+# Run the bed with CHARLY_REPO_OVERRIDE=github.com/opencharly/plugin-pipeline=<this checkout>,
+# which serves the declared plugin from the tree under test.
+#
 # check-pipeline-local — the R10 witness for the front-end: the hard cutover from the
 # retired home-grown pipeline grammar (a stage list / #*Stage / the in-process executor) to
 # the wave design — the authored entity is this plugin's own `#Pipeline` (`stage:`),
@@ -80,7 +85,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -113,7 +118,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   broken-plan:
                     pipeline:
@@ -141,7 +146,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -178,7 +183,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -218,7 +223,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -244,7 +249,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -270,7 +275,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -296,7 +301,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -329,7 +334,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   lifted-verbs-plan:
                     pipeline:
@@ -414,7 +419,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -452,7 +457,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -482,7 +487,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -513,7 +518,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   rc=0
                   CHARLY_PROJECT_DIR="$d" ${CHARLY_BIN} pipeline resume > "$d/o" 2>&1 && rc=1
                   grep -q 'pipeline resume <entity>' "$d/o" || rc=1
@@ -545,7 +550,7 @@ check-pipeline-local:
                     rm -rf "$d"
                   }
                   trap cleanup EXIT
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<YAML
                   $name:
                     pipeline:
@@ -594,7 +599,7 @@ check-pipeline-local:
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
                   sfx=$(basename "$d" | tr -cd 'a-z0-9' | tail -c 13)  # lowercase: systemd unit names are
                   name="sched-plan-$sfx"
-                  printf 'discover:\n    - path: candy\n      recursive: true\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<YAML
                   $name:
                     pipeline:
