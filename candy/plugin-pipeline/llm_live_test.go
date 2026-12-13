@@ -42,13 +42,30 @@ func solidDataURL(t *testing.T, w, h int, r, g, b uint8) string {
 // ollama — but it is the test that must be RUN (and its output pasted) for the
 // PR's R10 evidence.
 
-const liveBaseURL = "http://localhost:11434/v1"
+// The live tests take their endpoint from LIVE_LLM_BASE_URL, LIVE_LLM_API_KEY and
+// LIVE_LLM_MODEL, else they talk to a local ollama. They are separate from the EVAL_LLM_*
+// variables the unit tests assert on; liveEnv hands them to the client inside one test.
+var liveBaseURL = liveEndpoint()
+
+func liveEndpoint() string {
+	if u := os.Getenv("LIVE_LLM_BASE_URL"); u != "" {
+		return u
+	}
+	return "http://localhost:11434/v1"
+}
 
 func liveModel() string {
-	if m := os.Getenv("EVAL_LLM_MODEL"); m != "" {
+	if m := os.Getenv("LIVE_LLM_MODEL"); m != "" {
 		return m
 	}
 	return "deepseek-v4.1-flash:cloud"
+}
+
+func liveEnv(t *testing.T) {
+	t.Helper()
+	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
+	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	t.Setenv("EVAL_LLM_API_KEY", os.Getenv("LIVE_LLM_API_KEY"))
 }
 
 func ollamaUp(t *testing.T) bool {
@@ -67,10 +84,9 @@ func ollamaUp(t *testing.T) bool {
 // TestLive_OllamaTextStreaming: a real streaming completion through chat().
 func TestLive_OllamaTextStreaming(t *testing.T) {
 	if !ollamaUp(t) {
-		t.Skip("no ollama endpoint at " + liveBaseURL)
+		t.Skip("no LLM endpoint at " + liveBaseURL)
 	}
-	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
-	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	liveEnv(t)
 
 	msg, err := chat(t.Context(), nil, nil,
 		[]chatMsg{{Role: "user", Content: strptr("Reply with exactly the word: PONG")}}, nil)
@@ -87,10 +103,9 @@ func TestLive_OllamaTextStreaming(t *testing.T) {
 // real endpoint and the completion still succeeds.
 func TestLive_OllamaAuthoredParams(t *testing.T) {
 	if !ollamaUp(t) {
-		t.Skip("no ollama endpoint at " + liveBaseURL)
+		t.Skip("no LLM endpoint at " + liveBaseURL)
 	}
-	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
-	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	liveEnv(t)
 
 	temp := 0.1
 	maxTok := int64(64)
@@ -119,10 +134,9 @@ func TestLive_OllamaAuthoredParams(t *testing.T) {
 // works against a live endpoint, not just the mock).
 func TestLive_OllamaReasoningIsCaptured(t *testing.T) {
 	if !ollamaUp(t) {
-		t.Skip("no ollama endpoint at " + liveBaseURL)
+		t.Skip("no LLM endpoint at " + liveBaseURL)
 	}
-	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
-	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	liveEnv(t)
 
 	// A prompt that elicits step-by-step thinking: the model emits the
 	// non-standard `reasoning` field. The test FAILS when it observes none, so it
@@ -148,10 +162,9 @@ func TestLive_OllamaReasoningIsCaptured(t *testing.T) {
 // changed chatVision() path has LIVE coverage, not just mock coverage.
 func TestLive_OllamaVisionAdapter(t *testing.T) {
 	if !ollamaUp(t) {
-		t.Skip("no ollama endpoint at " + liveBaseURL)
+		t.Skip("no LLM endpoint at " + liveBaseURL)
 	}
-	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
-	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	liveEnv(t)
 
 	// a 64x64 SOLID RED image (unambiguous to a vision model; a 1x1 pixel reads as
 	// pinkish when upscaled — the same fixture lesson as the shared client's suite).
@@ -172,10 +185,9 @@ func TestLive_OllamaVisionAdapter(t *testing.T) {
 // canned pass.
 func TestLive_OllamaVisionWrongExpectation(t *testing.T) {
 	if !ollamaUp(t) {
-		t.Skip("no ollama endpoint at " + liveBaseURL)
+		t.Skip("no LLM endpoint at " + liveBaseURL)
 	}
-	t.Setenv("EVAL_LLM_BASE_URL", liveBaseURL)
-	t.Setenv("EVAL_LLM_MODEL", liveModel())
+	liveEnv(t)
 	img := solidDataURL(t, 64, 64, 0, 255, 0) // green
 	reply, err := chatVision(t.Context(), nil, nil,
 		"Reply with ONLY the dominant color word, nothing else.", []string{img})
