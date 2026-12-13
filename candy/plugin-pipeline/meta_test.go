@@ -9,8 +9,9 @@ import (
 )
 
 // The release a plugin advertises over Describe is derived from the build (D-PLUG-3), never a
-// hand-kept literal: the builder-injected sdk.PluginVersion, else the module's own build
-// version, else "(devel)" for a plain go build or go test of the tree.
+// hand-kept literal: the builder-injected sdk.PluginVersion, else "(devel)" for a plain go
+// build or go test of the tree. NewMeta names no module here (the plugin is not compiled into
+// charly), so no module version applies.
 func TestDescribeAdvertisesTheDerivedRelease(t *testing.T) {
 	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
