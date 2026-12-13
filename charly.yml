@@ -10,12 +10,8 @@ discover:
 # front-end under test) plus the TASK engine that executes the tasks the lowering
 # generates (`charly -C <gen-dir> task <entity>`), pinned to the released plugin-task.
 #
-# The WORKFLOW engine (plugin-lobster) is NOT composed here: it carries no release tag
-# yet, and a pinned `@github…/candy/plugin-lobster:<ref>` ref that does not resolve makes
-# the bed unbuildable rather than strict. It is the pin to ADD the moment plugin-lobster
-# tags — the `pipeline-runs-builtin-verb-step` step below is its witness, and the R10 gate
-# runs these steps host-side against the `${CHARLY_BIN}` it built with every wave plugin
-# compiled in, so the engine leg is present there regardless.
+# The workflow engine (plugin-lobster) is not composed here: the steps run `${CHARLY_BIN}`
+# host-side in temporary projects, which declare it in `plugin:`.
 check-pipeline-app:
     local:
         description: >-
@@ -27,14 +23,14 @@ check-pipeline-app:
             - '@github.com/opencharly/plugin-task/candy/plugin-task:v2026.276.1230'
 
 # Each temporary project declares the plugins it uses (D-PLUG-4): this plugin, so the `pipeline:` kind
-# loads, and the workflow engine it dispatches to.
+# loads, and the workflow engine it dispatches to. Each entry's digest is the one
+# `charly box reconcile` wrote for that release.
 # Run the bed with CHARLY_REPO_OVERRIDE=github.com/opencharly/plugin-pipeline=<this checkout>,
 # which serves the declared plugin from the tree under test.
 #
-# check-pipeline-local — the R10 witness for the front-end: the hard cutover from the
-# retired home-grown pipeline grammar (a stage list / #*Stage / the in-process executor) to
-# the wave design — the authored entity is this plugin's own `#Pipeline` (`stage:`),
-# validated by workflowkit.ValidatePipeline, lowered by workflowkit.Lower to the
+# check-pipeline-local — the R10 witness for the front-end. The authored entity is this
+# plugin's own `#Pipeline` (`stage:`), validated by workflowkit.ValidatePipeline, lowered by
+# workflowkit.Lower to the
 # (workflow.lobster, charly.yml) pair, and dispatched to the `workflow` provider class as
 # workflow-run. Every step runs `${CHARLY_BIN}` host-side in a mktemp project, so the
 # front-end's OWN resolution/validation/lowering is what is being graded:
@@ -42,9 +38,9 @@ check-pipeline-app:
 #   - the mixed-grammar fixture exercises all three authored grammars at once (a lobster
 #     shell arm, a flow key, and the loader's single-step `<word>: <input>` verb sugar);
 #   - the broken fixture proves the exec-arm XOR is NAMED, never a silent pass;
-#   - the generated charly.yml is inspected for the authored verb sugar — the regression
-#     this bed exists for is a plan step lowering to an EMPTY step (`- {}`) because the
-#     resolver skipped the loader's sugar desugar;
+#   - the generated charly.yml is inspected for the authored verb sugar, so a plan step that
+#     lowers to an EMPTY step (`- {}`), because the resolver skips the loader's sugar
+#     desugar, fails the bed;
 #   - the run leg's TWO dispatch inputs are witnessed in both directions: a well-formed
 #     `--args-json`/`--mode` pair is accepted, while a malformed `--args-json` and an
 #     unsupported `--mode` are NAMED errors (the lowering emits `-p NAME="$NAME"` for
@@ -59,10 +55,9 @@ check-pipeline-app:
 #     `list` reads them back out of that directory, and `remove` deletes them with the entry
 #     gone.
 #
-# MEASURED: this bed passes on the tree it ships in — 15 steps, 0 failed, 0 skipped. Its
-# engine leg needs a `${CHARLY_BIN}` carrying BOTH the `workflow` provider class (charly
-# >= v2026.277.0930) AND a workflow engine, which is what the R10 gate's own host supplies;
-# the front-end half needs nothing beyond this repo.
+# Its engine leg needs a `${CHARLY_BIN}` carrying both the `workflow` provider class and a
+# workflow engine, which the gate's host supplies; the front-end half needs nothing beyond
+# this repo.
 check-pipeline-local:
     local:
         from: check-pipeline-app
@@ -72,8 +67,8 @@ check-pipeline-local:
         description: >-
             The workflow front-end's R10 witness: `charly pipeline validate|run` resolves,
             validates and lowers an authored `kind:pipeline` (#Pipeline, `stage:`) and
-            dispatches the lowered pair to the workflow engine — the hard cutover off the
-            retired stage-list/#*Stage in-process executor, proven on a disposable local deploy.
+            dispatches the lowered pair to the workflow engine, proven on a disposable local
+            deploy.
         plan:
             - check: a mixed-grammar pipeline (lobster shell arm + flow key + single-step verb sugar) validates through the shared workflowkit gate
               id: pipeline-validate-mixed-grammar
@@ -85,7 +80,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -118,7 +113,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   broken-plan:
                     pipeline:
@@ -146,7 +141,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -183,7 +178,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -223,7 +218,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -249,7 +244,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -275,7 +270,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -301,7 +296,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   mixed-plan:
                     pipeline:
@@ -334,7 +329,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   lifted-verbs-plan:
                     pipeline:
@@ -419,7 +414,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -457,7 +452,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -487,7 +482,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<'YAML'
                   gate-plan:
                     pipeline:
@@ -518,7 +513,7 @@ check-pipeline-local:
               command:
                 command: |-
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   rc=0
                   CHARLY_PROJECT_DIR="$d" ${CHARLY_BIN} pipeline resume > "$d/o" 2>&1 && rc=1
                   grep -q 'pipeline resume <entity>' "$d/o" || rc=1
@@ -550,7 +545,7 @@ check-pipeline-local:
                     rm -rf "$d"
                   }
                   trap cleanup EXIT
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<YAML
                   $name:
                     pipeline:
@@ -599,7 +594,7 @@ check-pipeline-local:
                   d=$(mktemp -d); trap 'rm -rf "$d"' EXIT; mkdir -p "$d/candy/x"
                   sfx=$(basename "$d" | tr -cd 'a-z0-9' | tail -c 13)  # lowercase: systemd unit names are
                   name="sched-plan-$sfx"
-                  printf 'discover:\n    - path: candy\n      recursive: true\nunder-test:\n    candy:\n        description: the plugin under test\n        require:\n            - "@github.com/opencharly/plugin-pipeline/candy/plugin-pipeline:v2026.345.1531"\n            - "@github.com/opencharly/plugin-lobster/candy/plugin-lobster:v2026.345.1517"\n' > "$d/charly.yml"
+                  printf 'discover:\n    - path: candy\n      recursive: true\nplugin:\n    plugin-pipeline: {repo: opencharly/plugin-pipeline, release: v2026.345.1531, digest: "sha256:38ec8dc3e6898656e19dbf6cea779216c1bb42f214b654d4a7857dd359d967d9"}\n    plugin-lobster: {repo: opencharly/plugin-lobster, release: v2026.345.1517, digest: "sha256:d30de6431bb1a84de4eb66c0d6d643f30aba31830fccaf417a91c42069f0d520"}\n' > "$d/charly.yml"
                   cat > "$d/candy/x/charly.yml" <<YAML
                   $name:
                     pipeline:
