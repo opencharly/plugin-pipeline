@@ -29,8 +29,6 @@ Canonical files:
   `params/cue_types_gen.go` (generated — do not hand-edit), `cmd/serve/main.go`.
 - `charly.yml` — the root manifest (`discover: candy`) referencing the candy's own
   `pipeline-skill:` skill entity (declared in `candy/plugin-pipeline/charly.yml`).
-- `.github/workflows/ci.yml` — the repo's own `gofmt`/`vet`/`test` + the
-  generated-params-reproducibility test (in-process, via `spec/schemaparams`).
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
@@ -49,13 +47,13 @@ Canonical files:
 
 - `go build ./...` in `candy/plugin-pipeline/` — compile the plugin module.
 - `go test ./...` in `candy/plugin-pipeline/` — the plugin's Go tests.
-- `gofmt -l .` and `go vet ./...` in `candy/plugin-pipeline/` — the repo's own
-  `ci.yml` gate.
+- `gofmt -l .` and `go vet ./...` in `candy/plugin-pipeline/` — run, with build and
+  test, by the required review's `go` job.
 - `charly box validate` at the repo root — the structural check (the candy +
   `plugin:` block, CUE schema).
 - The merge gate is the **org-wide** `charly/pr-validator` (required check
   `validate / validate`, defined in `opencharly/.github`); this repo has **no**
-  per-repo candy gate. Its own `ci.yml` is an additional repo-level job.
+  per-repo candy gate.
 
 ## Modify this repo
 

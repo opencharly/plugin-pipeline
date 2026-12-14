@@ -78,8 +78,6 @@ validator has no `pipeline` verb and no eval lane.
   `schema/pipeline.cue`, `params/cue_types_gen.go`, and `cmd/serve/main.go`.
 - `charly.yml` — the root project manifest (`discover: candy`); the embedded
   `pipeline-skill:` skill entity lives in `candy/plugin-pipeline/charly.yml`.
-- `.github/workflows/ci.yml` — the repo's own `gofmt`/`vet`/`test` + generated-
-  params-reproducibility job.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
