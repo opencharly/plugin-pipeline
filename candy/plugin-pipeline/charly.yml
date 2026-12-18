@@ -1,29 +1,17 @@
 plugin-pipeline:
     candy:
         description: |-
-            The workflow front-end — domain-neutral: resolve + validate a declared
-            kind:pipeline entity (`#Pipeline`, `stage:` — declared HERE, on this
-            plugin's kind capability), lower it with this repo's workflowkit to the
-            (workflow.lobster, charly.yml) pair, and dispatch
-            the pair to the `workflow` provider class as workflow-run. Also the bare
-            agent runtime (the standalone 'charly pipeline agent'), deterministic
-            probe verbs, template/frontmatter rendering, and skills by @github candy
-            refs. Every stage kind is ALSO a reachable verb
-            (verb:agent/probe/ade/generate/emit/media/gate), so a stage body can be
-            driven as a `<word>: <input>` step from any plan. Execution/control flow
-            belongs to the `workflow` ENGINE, not this plugin.
+            The pipeline plugin: the one workflow kind and its command (DESIGN §15.1,
+            D-FLOW-1). It serves `kind:pipeline` — a named set of stages run in the host
+            venue, ordered by `after:`, whose body is this plugin's own `#Pipeline` — and
+            `subcommand:pipeline`, the `charly pipeline run|resume|schedule` command. The
+            kind's `validate` row owns the stage-graph rules the schema cannot express.
+            The same server serves both placements: compiled into charly or out of
+            process.
         plugin:
             providers:
-                - command:pipeline
-                - verb:pipeline
+                - subcommand:pipeline
                 - kind:pipeline
-                - verb:agent
-                - verb:probe
-                - verb:ade
-                - verb:generate
-                - verb:emit
-                - verb:media
-                - verb:gate
             source: github.com/opencharly/plugin-pipeline/candy/plugin-pipeline
         plan:
             - check: the pipeline-skill skill entity is present in this candy's manifest (fails if the entity is removed)
@@ -31,10 +19,10 @@ plugin-pipeline:
               context:
                 - build
               command: "grep -q '^pipeline-skill:' charly.yml"
-            - check: the pipeline module ships (go.mod + the front-end + generated params)
+            - check: the pipeline module ships (go.mod, the server and the runner seam, generated params)
               id: plugin-pipeline-module-present
               context: [build]
-              command: "test -f go.mod && test -f cli.go && test -f refs.go && test -f params/cue_types_gen.go"
+              command: "test -f go.mod && test -f plugin.go && test -f runner.go && test -f params/cue_types_gen.go"
 
 pipeline-skill:
     skill:
@@ -42,4 +30,4 @@ pipeline-skill:
         family: pipeline
         owner: plugin-pipeline
         triggers:
-            - "`charly pipeline` / agent workflow engine / kind:pipeline / pipeline run"
+            - "`charly pipeline` / kind:pipeline / pipeline run / pipeline resume / pipeline schedule / a stage graph"

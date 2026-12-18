@@ -1,29 +1,25 @@
 package workflowkit
 
-// validate.go — the workflow IR validator. It is the ONE gate every engine (plugin-lobster
-// today, any future engine) runs before lowering: the authored `kind: pipeline` body must
-// be well-formed and self-consistent, so a workflow never fails halfway through a live run.
+// validate.go — the stage-graph validator. It is the one gate every reader of a pipeline runs: the
+// authored `pipeline:` body must be well-formed and self-consistent, so a run never fails halfway
+// through.
 //
-// WHAT IT JUDGES (P26 unit 2, opencharly/plugin-pipeline#66):
+// WHAT IT JUDGES:
 //
-//   - every stage sets EXACTLY ONE arm (stageArm — the contract's four optional payload
-//     fields, and "exactly one" is a Go rule there, so this file is its one implementation);
-//   - every `after:` names a stage of THIS pipeline, and never the stage itself — an
-//     ordering edge to nothing is a document defect, and silently dropping it would run a
-//     consumer before its producer (the defect charly#1168 recorded);
-//   - a `lane:` iterates a parameter the pipeline DECLARES (D-FLOW-1: "once per item of the
-//     list a parameter holds"), so a lane over an undeclared word can never resolve;
-//   - every duration the stage authors parses (the engine takes milliseconds; a bad
-//     duration must fail here, not at 03:00 when the cron fires);
-//   - the graph has no cycle (StageOrder, which the lowering also runs — a cycle is a load
-//     error naming the stages in it).
+//   - every stage sets EXACTLY ONE arm (stageArm — the contract's optional payload fields, and
+//     "exactly one" is a Go rule there, so this file is its one implementation);
+//   - every `after:` names a stage of THIS pipeline, and never the stage itself — an ordering
+//     edge to nothing is a document defect, and silently dropping it would run a consumer before
+//     its producer;
+//   - a `lane:` iterates a parameter the pipeline DECLARES under `need:` or `use:` (D-FLOW-1:
+//     "once per item of the list a parameter holds"), so a lane over an undeclared word can never
+//     resolve;
+//   - every duration a stage authors parses, so a bad duration fails here and not at 03:00 when
+//     the cron fires;
+//   - the graph has no cycle (StageOrder — a cycle is a load error naming the stages in it).
 //
-// It returns a JOINED error naming every problem, never just the first, so an author fixes
-// one round.
-//
-// WHAT IT NO LONGER JUDGES: the lobster step grammar (exec-arm XOR, unique step ids, loop
-// body namespaces, the expression grammar on `when:`). Those fields are not authored any
-// more — the lobster IR is what the LOWERING emits, and its own loader judges it.
+// It returns a JOINED error naming every problem, never just the first, so an author fixes one
+// round.
 
 import (
 	"errors"
@@ -85,8 +81,8 @@ func ValidatePipeline(p *params.Pipeline) error {
 
 		// --- lane over a declared parameter ---
 		if over := string(st.Lane.Over); over != "" {
-			if _, ok := p.Args[over]; !ok {
-				errs = append(errs, fmt.Errorf("%s: lane: over %q names no parameter — declare it under `args:`", where, over))
+			if !declaresParameter(p, over) {
+				errs = append(errs, fmt.Errorf("%s: lane: over %q names no parameter — declare it under `need: {parameter: …}` or `use: {parameter: …}`", where, over))
 			}
 		}
 
@@ -116,6 +112,16 @@ func ValidatePipeline(p *params.Pipeline) error {
 		errs = append(errs, oerr)
 	}
 	return errors.Join(errs...)
+}
+
+// declaresParameter reports whether the pipeline names the parameter under `need:` or `use:`
+// (D-FLOW-1: a pipeline's parameters are its needs and uses).
+func declaresParameter(p *params.Pipeline, name string) bool {
+	if _, ok := p.Need.Parameter[name]; ok {
+		return true
+	}
+	_, ok := p.Use.Parameter[name]
+	return ok
 }
 
 // StageNames returns the pipeline's stage names in declaration-independent (sorted) order:

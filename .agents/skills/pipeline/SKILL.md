@@ -1,43 +1,68 @@
 ---
 name: pipeline
-description: 'The `charly pipeline` workflow front-end — resolve/validate/lower a
-  declared
-
-  kind:pipeline entity and dispatch it to the workflow engine, the bare agent
-
-  runtime, deterministic probe verbs, template rendering.'
+description: 'The `charly pipeline` command and the `pipeline` kind: authoring a
+  stage graph, running it, answering an ask, and scheduling it.'
 ---
 
-# charly pipeline — the workflow front-end
+# charly pipeline — the one workflow kind
 
-`charly pipeline` is the domain-neutral workflow front-end. Served by
-`candy/plugin-pipeline` (`command:pipeline`, out-of-process over gRPC).
+A pipeline is a named set of stages run in the host venue, ordered by `after:` (DESIGN §15.1,
+D-FLOW-1). `candy/plugin-pipeline` serves it as `kind:pipeline` and as `subcommand:pipeline`,
+the `charly pipeline` command, over the method-table service.
 
-## What it provides
+## When to load
 
-- the bare agent runtime (the standalone `charly pipeline agent`);
-- the run leg — `charly pipeline run <entity>`: resolve the authored
-  `kind: pipeline` entity (whose body this plugin declares as `#Pipeline` /
-  `#PipelineValue`), validate it with `workflowkit.ValidatePipeline`, lower it with
-  `workflowkit.Lower` to `workflow.lobster` + a generated
-  `charly.yml`, and dispatch the pair to the `workflow` provider class as
-  `workflow-run` (the workflow ENGINE owns execution, control flow, redo, and
-  iteration);
-- deterministic probe verbs;
-- template/frontmatter rendering;
-- the seven stage kinds as ordinary reachable verbs
-  (`verb:agent/probe/ade/generate/emit/media/gate`);
-- skills by `@github` candy refs.
+Before you author a `pipeline:` node, change its stage rules, or touch `charly pipeline run`,
+`resume` or `schedule`.
 
-Every workflow is a DECLARED pipeline (`kind:pipeline` entity: this plugin's own
-`#Pipeline` with `stage:`), so the engine is config-driven rather than code-driven.
+## Rules that never bend
 
-## When to use it
+1. **A stage does exactly one thing**: runs steps, runs another pipeline, realizes deployments
+   and runs their checks, checks candies, or asks the keeper. The kind's `validate` row refuses a
+   stage that sets none or more than one, an `after:` that names no stage or itself, a cycle (it
+   names the stages in it), and a `lane:` over a parameter the pipeline does not declare.
+2. **There is one runner.** `charly pipeline run <name>` runs a pipeline and is what a declared
+   `schedule: {cron}` fires; no second engine exists.
+3. **A run that reaches an `ask:` waits in `paused`**; `charly pipeline resume <name> --approve
+   yes|no`, `--response-json <object>` or `--cancel` answers it.
+4. **A pipeline is read through the host** (the `project` row), never from the project's files.
+5. **A pipeline's parameters are its `need:` and `use:`**, any text, and `--args-json <object>`
+   gives a run their values. A stage runs once per item of a parameter's list with
+   `lane: {over: <parameter>}`, and the parameter must be declared:
 
-To run or author a `kind:pipeline` entity, or to build an agent workflow that joins
-the runtime through configuration (e.g. the `charly review --plan` executor).
+   ```yaml
+   release:
+       pipeline:
+           description: Check each bed.
+           use:
+               parameter: {beds: {description: "The beds to check, one per line.", default: web-pod}}
+           stage:
+               check:
+                   lane: {over: beds}
+                   step:
+                       step:
+                           - check: the bed passes
+                             command: charly check live "$LANE_ITEM"
+   ```
 
-## Cross-References
+## The procedure
 
-- `/charly-internals:plugin` — the plugin/provider model.
-- `/charly-internals:go` — `kind:` schema authoring (SDD).
+1. Write the node: `description`, the stages under `stage:`, optionally `need:`, `use:`,
+   `input_file:`, `output_file:` and `schedule: {cron: "<5-field cron>"}`.
+2. Run it with `charly pipeline run <name>`; install or inspect its schedule with `charly
+   pipeline schedule apply|list|remove|run-now [<name>]`.
+3. Regenerate the Go params after a schema edit with `charly candy params plugin-pipeline`; a
+   test fails when the committed file is stale.
+
+## When it goes wrong
+
+| Symptom | Cause | The ONE action |
+|---|---|---|
+| `pipeline run: the stage runner is not implemented` | the release you run does not carry the stage runner | run a release that carries it; the command never reports a success it did not perform, so no stage ran and nothing is to be worked around |
+| `no host executor` | the binary ran outside charly | run `charly pipeline …` through charly |
+| a load error naming stages in a cycle | `after:` forms a cycle | break the cycle in the named stages |
+
+## References
+
+- `/charly-internals:plugin` — the plugin model and the per-plugin CUE schema.
+- `/charly-internals:go` — SDD and the schema → generated-code pipeline.
