@@ -6,306 +6,31 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #OutputType: the typed-output contract an agent stage declares per output field.
-type OutputType struct {
-	Type string `yaml:"type,omitempty" json:"type"`
-
-	Enum []string `yaml:"enum,omitempty" json:"enum,omitempty"`
-
-	Description string `yaml:"description,omitempty" json:"description,omitempty"`
-}
-
-// #RedoSpec: the per-stage redo/retry policy.
-type RedoSpec struct {
-	On_fail any/* CUE disjunction: (string|list) */ `yaml:"on_fail,omitempty" json:"on_fail,omitempty"`
-
-	Triggers map[string]string `yaml:"triggers,omitempty" json:"triggers,omitempty"`
-
-	Max int64 `yaml:"max,omitempty" json:"max,omitempty"`
-
-	Escalate_after int64 `yaml:"escalate_after,omitempty" json:"escalate_after,omitempty"`
-}
-
-// #CacheSpec: the committed-artifact cache for an agent's output, keyed by freshness.
-type CacheSpec struct {
-	Path string `yaml:"path,omitempty" json:"path"`
-
-	Key string `yaml:"key,omitempty" json:"key"`
-
-	Key_field string `yaml:"key_field,omitempty" json:"key_field,omitempty"`
-
-	Source string `yaml:"source,omitempty" json:"source,omitempty"`
-}
-
-// #MediaSpec: the pipeline-level media gate config.
-type MediaSpec struct {
-	Files []string `yaml:"files,omitempty" json:"files"`
-
-	Min map[string]int64 `yaml:"min,omitempty" json:"min"`
-
-	Dir string `yaml:"dir,omitempty" json:"dir"`
-}
-
-// #ReportSpec: the report-rendering config a generate/emit stage carries.
-type ReportSpec struct {
-	Template string `yaml:"template,omitempty" json:"template"`
-
-	Frontmatter_schema string `yaml:"frontmatter_schema,omitempty" json:"frontmatter_schema,omitempty"`
-
-	Bed_template string `yaml:"bed_template,omitempty" json:"bed_template,omitempty"`
-
-	Control_bed_template string `yaml:"control_bed_template,omitempty" json:"control_bed_template,omitempty"`
-}
-
-// Probe verb inputs (deterministic, engine-native).
-type MediaGateInput struct {
-	Dir string `yaml:"dir,omitempty" json:"dir"`
-
-	Files []any/* CUE closed list */ `yaml:"files,omitempty" json:"files"`
-
-	Min map[string]int64 `yaml:"min,omitempty" json:"min"`
-}
-
-type LockAuditInput struct {
-	Trees []any /* CUE closed list */ `yaml:"trees,omitempty" json:"trees"`
-}
-
-type SequencingInput struct {
-	Bed_prefix string `yaml:"bed_prefix,omitempty" json:"bed_prefix"`
-
-	Golden string `yaml:"golden,omitempty" json:"golden"`
-}
-
-type HeadFreshnessInput struct {
-	Plan_sha string `yaml:"plan_sha,omitempty" json:"plan_sha"`
-
-	Pr int64 `yaml:"pr,omitempty" json:"pr"`
-
-	Repo string `yaml:"repo,omitempty" json:"repo"`
-}
-
-type ConfigAuditInput struct {
-	Bed string `yaml:"bed,omitempty" json:"bed"`
-
-	Pr int64 `yaml:"pr,omitempty" json:"pr"`
-}
-
-type ResolveChannelInput struct {
-	Channel string `yaml:"channel,omitempty" json:"channel"`
-
-	Channels map[string]struct {
-		Golden string `yaml:"golden,omitempty" json:"golden"`
-
-		Provision string `yaml:"provision,omitempty" json:"provision"`
-	} `yaml:"channels,omitempty" json:"channels"`
-}
-
-type EvidenceAuditInput struct {
-	Dir string `yaml:"dir,omitempty" json:"dir"`
-
-	Files []any/* CUE closed list */ `yaml:"files,omitempty" json:"files"`
-
-	Min map[string]int64 `yaml:"min,omitempty" json:"min"`
-
-	Trees []any/* CUE closed list */ `yaml:"trees,omitempty" json:"trees"`
-}
-
-// The P1 agent runtime input (the standalone + stage op).
-type AgentRunInput struct {
-	System_prompt string `yaml:"system_prompt,omitempty" json:"system_prompt"`
-
-	Prompt string `yaml:"prompt,omitempty" json:"prompt"`
-
-	Skill []string `yaml:"skill,omitempty" json:"skill,omitempty"`
-
-	Tools []string `yaml:"tools,omitempty" json:"tools,omitempty"`
-}
-
-// ── Per-verb input shapes (the lifted-verb provider contract) ───────────────
-//
-// These are the per-verb input shapes for the six stage verbs (agent, probe,
-// ade, generate, emit, media) plus the deterministic gate. They are the input
-// contract of the ordinary `verb:` providers the stage bodies were lifted into,
-// and the migrator's frozen key spellings have a SINGLE source to agree on here.
-// #PipelineMediaInput.assemble is retained as a REQUIRED field even though no Go
-// reader consults it: the retired grammar declared it, and a field the old
-// grammar accepted is never silently dropped.
-//
-// WHY EVERY DEF HERE CARRIES THE `#Pipeline` PREFIX. The host splices EVERY
-// loaded plugin's served schema into ONE CUE instance (the loader appends each
-// served schema to the same value), and CUE UNIFIES two same-named defs instead
-// of erroring — so a plugin's def names share ONE GLOBAL namespace with every
-// OTHER plugin's. The load gate's splice detects a collision with the BASE only;
-// it does NOT detect plugin-vs-plugin. An un-prefixed `#AgentInput` here was
-// exactly that collision, and a silent one: plugin-agent is a RELEASED plugin
-// declaring `{Class: "kind", Word: "agent", InputDef: "#AgentInput"}` with an
-// incompatible shape (`command: [string, ...string]` + `prompt_via`), so the two
-// would have unified and rejected EVERY `agent: {prompt: …}` step with no error
-// at this seam. The prefix makes this plugin's seven defs collision-free by
-// construction. The loader-side class fix (namespace, or reject a plugin-vs-plugin
-// collision loudly) is tracked as opencharly/charly#770; until it lands, a NEW def
-// added here takes the same prefix.
-//
-// Every referenced def is declared in THIS file (#OutputType, #RedoSpec,
-// #CacheSpec, #MediaSpec, #ReportSpec) except #LLMSpec, which is IMPORTED from the
-// contract module; none is re-declared here.
-type PipelineAgentInput struct {
-	Prompt string `yaml:"prompt,omitempty" json:"prompt"`
-
-	Skill []string `yaml:"skill,omitempty" json:"skill,omitempty"`
-
-	Tools []string `yaml:"tools,omitempty" json:"tools,omitempty"`
-
-	Outputs map[string]OutputType `yaml:"outputs,omitempty" json:"outputs,omitempty"`
-
-	Max_turns int64 `yaml:"max_turns,omitempty" json:"max_turns,omitempty"`
-
-	Llm spec.LLMSpec `yaml:"llm,omitempty" json:"llm,omitempty"`
-
-	Redo RedoSpec `yaml:"redo,omitempty" json:"redo,omitempty"`
-
-	Cache CacheSpec `yaml:"cache,omitempty" json:"cache,omitempty"`
-
-	Repo string `yaml:"repo,omitempty" json:"repo,omitempty"`
-
-	Skills struct {
-		Corpus string `yaml:"corpus,omitempty" json:"corpus"`
-	} `yaml:"skills,omitempty" json:"skills,omitempty"`
-}
-
-type PipelineProbeInput struct {
-	Verbs []string `yaml:"verbs,omitempty" json:"verbs"`
-
-	Input map[string]any/* CUE top */ `yaml:"input,omitempty" json:"input,omitempty"`
-
-	Outputs []string `yaml:"outputs,omitempty" json:"outputs,omitempty"`
-
-	Redo RedoSpec `yaml:"redo,omitempty" json:"redo,omitempty"`
-
-	Media MediaSpec `yaml:"media,omitempty" json:"media,omitempty"`
-}
-
-type PipelineAdeInput struct {
-	Bed string `yaml:"bed,omitempty" json:"bed"`
-
-	Fail_on []string `yaml:"fail_on,omitempty" json:"fail_on,omitempty"`
-
-	Redo RedoSpec `yaml:"redo,omitempty" json:"redo,omitempty"`
-}
-
-type PipelineGenerateInput struct {
-	Template string `yaml:"template,omitempty" json:"template"`
-
-	Vars map[string]any/* CUE top */ `yaml:"vars,omitempty" json:"vars,omitempty"`
-
-	Out string `yaml:"out,omitempty" json:"out"`
-
-	Validate string `yaml:"validate,omitempty" json:"validate,omitempty"`
-
-	Negate_checks bool `yaml:"negate_checks,omitempty" json:"negate_checks,omitempty"`
-
-	Report ReportSpec `yaml:"report,omitempty" json:"report,omitempty"`
-}
-
-type PipelineEmitInput struct {
-	Schema string `yaml:"schema,omitempty" json:"schema"`
-
-	Value map[string]any/* CUE top */ `yaml:"value,omitempty" json:"value"`
-
-	Vars map[string]any/* CUE top */ `yaml:"vars,omitempty" json:"vars,omitempty"`
-
-	Out string `yaml:"out,omitempty" json:"out"`
-
-	Format string `yaml:"format,omitempty" json:"format,omitempty"`
-
-	Validate string `yaml:"validate,omitempty" json:"validate,omitempty"`
-
-	Report ReportSpec `yaml:"report,omitempty" json:"report,omitempty"`
-}
-
-// #PipelineMediaInput — dir/files are declared here because the Go reader consults them although the retired media stage did not declare them.
-type PipelineMediaInput struct {
-	Assemble bool `yaml:"assemble,omitempty" json:"assemble"`
-
-	Transcode string `yaml:"transcode,omitempty" json:"transcode,omitempty"`
-
-	Dir string `yaml:"dir,omitempty" json:"dir,omitempty"`
-
-	Files []string `yaml:"files,omitempty" json:"files,omitempty"`
-
-	Media MediaSpec `yaml:"media,omitempty" json:"media,omitempty"`
-}
-
-type PipelineGateInput struct {
-	Condition string `yaml:"condition,omitempty" json:"condition"`
-}
-
-// #PipelineSchedule — the cron trigger. A 5-field cron, the SAME grammar
-// deploy.schedule, a k8s CronJob and GitHub Actions `on.schedule` use, so one
-// authored schedule lowers to every consumer; the lobster engine converts it to a
-// systemd `OnCalendar` (validated with `systemd-analyze calendar`).
-//
-// `args` is the scheduled run's RUNTIME arg values — the same field, and therefore
-// the same `schema.#WorkflowArgVal` admission, as `#WorkflowRunRequest.args`. It is
-// normalized into `#WorkflowSchedule.args` verbatim, so a lane that works on a
-// manual run works on a scheduled one; a scalar-only schedule would be the silent
-// half-fix that this def and its engine twin are one mechanism to prevent.
+// #PipelineSchedule — the cron a declared schedule fires (D-FLOW-1): a 5-field cron, the grammar a
+// k8s CronJob and a GitHub Actions `on.schedule` use. A due cron starts `charly pipeline run
+// <name>`, never a second runner.
 type PipelineSchedule struct {
 	Cron string `yaml:"cron,omitempty" json:"cron"`
-
-	Timezone string `yaml:"timezone,omitempty" json:"timezone,omitempty"`
-
-	Args map[string]any `yaml:"args,omitempty" json:"args,omitempty"`
-
-	Persistent bool `yaml:"persistent,omitempty" json:"persistent,omitempty"`
 }
 
-// #PipelineTrigger — how a pipeline starts. Both fields optional; a trigger setting
-// NEITHER is a load error raised in Go (a closed CUE struct cannot express
-// "exactly one arm" without a disjunction — see the file header).
-type PipelineTrigger struct {
-	Manual bool `yaml:"manual,omitempty" json:"manual,omitempty"`
-
-	Schedule PipelineSchedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
-}
-
-// #Pipeline — the authored `kind: pipeline` entity body.
+// #Pipeline — the authored `pipeline:` node body (DESIGN.cue `#Pipeline`).
 //
-// `entities:` holds inline entities of ANY kind plugin (a task, a candy, a deploy,
-// another pipeline, …). It is typed as an opaque map because #Node is EXCLUDED from
-// param-gen (the plugin SDK contract forbids base refs in a self-contained schema);
-// each inline entity is validated by its OWN kind's value def and OpValidate once
-// the generated charly.yml is loaded.
+// `need:` names the parameters the run MUST be given and `use:` those it CAN be given with a
+// default; both are the contract's capability tables, so a pipeline's `parameter` is any text
+// (D-SCH-9). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
+// one order is the graph `after:` declares, and a cycle is a load error naming the stages in it.
 type Pipeline struct {
 	Description string `yaml:"description,omitempty" json:"description"`
 
-	// engine — the workflow engine word, resolved against the `workflow` PROVIDER
-	// CLASS and dispatched as InvokeProvider("workflow", <engine>, workflow-run|…)
-	// through the normal path. Default "lobster". (Whether the pipeline kind may keep
-	// a provider word at all is opencharly/plugin-pipeline#67's decision, not this
-	// schema's.)
-	Engine string `yaml:"engine,omitempty" json:"engine,omitempty"`
+	Need spec.Need `yaml:"need,omitempty" json:"need,omitempty"`
 
-	Args map[string]spec.TaskParamSpec `yaml:"args,omitempty" json:"args,omitempty"`
+	Use spec.Use `yaml:"use,omitempty" json:"use,omitempty"`
 
-	Env map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
+	Input_file spec.TextSet `yaml:"input_file,omitempty" json:"input_file,omitempty"`
 
-	Cwd string `yaml:"cwd,omitempty" json:"cwd,omitempty"`
+	Output_file spec.TextSet `yaml:"output_file,omitempty" json:"output_file,omitempty"`
 
-	CostLimit any/* CUE number; int64 or float64 */ `yaml:"cost_limit,omitempty" json:"cost_limit,omitempty"`
+	Schedule PipelineSchedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
 
-	Triggers []PipelineTrigger `yaml:"triggers,omitempty" json:"triggers,omitempty"`
-
-	// config — the pipeline knobs (llm/media/report/skills/channels/gates/
-	// repo/redo/agent), carried opaquely so a knob the engine does not know is not a
-	// schema change.
-	Config map[string]any `yaml:"config,omitempty" json:"config,omitempty"`
-
-	Entities map[string]map[string]any `yaml:"entities,omitempty" json:"entities,omitempty"`
-
-	// stage — the pipeline's stages, keyed by NAME. The map is unordered by
-	// construction, so the ONE order is the graph `after:` declares: the lowering
-	// orders the stages topologically (ties broken by name, so an emission is
-	// reproducible) and a cycle is a load error naming the stages in it.
 	Stage map[string]spec.Stage `yaml:"stage,omitempty" json:"stage"`
 }

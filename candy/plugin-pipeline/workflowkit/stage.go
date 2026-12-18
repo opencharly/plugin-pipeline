@@ -1,7 +1,6 @@
 package workflowkit
 
-// stage.go — the STAGE model of an authored `kind: pipeline` body (P26 unit 2,
-// opencharly/plugin-pipeline#66).
+// stage.go — the STAGE model of an authored `pipeline:` body.
 //
 // The authored surface is the contract's stage vocabulary (`spec/schema/stage.cue`,
 // DESIGN.md D-FLOW-1/2/3). This file owns the three questions the SCHEMA cannot
@@ -15,11 +14,9 @@ package workflowkit
 //     expresses. StageOrder orders it topologically (D-FLOW-1: "ordered by `after:`")
 //     and a cycle is a LOAD error naming the stages in it — never a silent document
 //     order.
-//  3. THE DEFAULTS the schema declares. The pipeline body is decoded with yaml.v3
-//     into the generated Go structs (entity.go's decodePipelineInput), which does NOT
-//     apply CUE defaults — so `concurrency: 1`, `on_error: "fail"`, `retry.interval:
-//     "2s"` and `answer.unanswered: "refused"` are applied HERE, once, rather than at
-//     each read site.
+//  3. THE DEFAULTS the schema declares. The pipeline value is decoded from JSON into the
+//     generated Go structs (entity.go's decodeBody), which does NOT apply CUE defaults, so
+//     `on_error: "fail"` is applied HERE, once, rather than at each read site.
 
 import (
 	"fmt"
@@ -29,17 +26,18 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// Stage arms, as the lowering names them.
+// Stage arms.
 const (
 	armStep       = "step"
 	armPipeline   = "pipeline"
 	armDeployment = "deployment"
+	armCandy      = "candy"
 	armAsk        = "ask"
 )
 
-// stageArm reports which of the contract's four arms the stage set, and refuses a
+// stageArm reports which of the contract's five arms the stage set, and refuses a
 // stage that set none or more than one. It is the ONE arm-exclusivity rule: the
-// validator and the lowering both call it, so the two cannot disagree about what a
+// validator and the runner both call it, so the two cannot disagree about what a
 // well-formed stage is.
 func stageArm(s spec.Stage) (string, error) {
 	var set []string
@@ -51,6 +49,9 @@ func stageArm(s spec.Stage) (string, error) {
 	}
 	if len(s.Deployment.Deployment) > 0 {
 		set = append(set, armDeployment)
+	}
+	if len(s.Candy) > 0 {
+		set = append(set, armCandy)
 	}
 	// `ask` carries no presence bit of its own: its prompt is REQUIRED, so a non-empty
 	// prompt IS the arm being set (the contract's own admission).
@@ -69,16 +70,7 @@ func stageArm(s spec.Stage) (string, error) {
 }
 
 // allArms lists the arm words for a diagnostic, in the order the contract declares them.
-func allArms() []string { return []string{armStep, armPipeline, armDeployment, armAsk} }
-
-// stageConcurrency is the pool width a stage declares, with the schema's default
-// (`concurrency: *1`) applied.
-func stageConcurrency(s spec.Stage) int64 {
-	if s.Concurrency <= 0 {
-		return 1
-	}
-	return s.Concurrency
-}
+func allArms() []string { return []string{armStep, armPipeline, armDeployment, armCandy, armAsk} }
 
 // stageOnError is the failure policy a stage declares, with the schema's default
 // (`on_error: *"fail"`) applied.
@@ -87,24 +79,6 @@ func stageOnError(s spec.Stage) string {
 		return "fail"
 	}
 	return s.On_error
-}
-
-// stageInterval is the retry interval a stage declares, with the schema's default
-// (`interval: *"2s"`) applied.
-func stageInterval(s spec.Stage) string {
-	if s.Retry.Interval == "" {
-		return "2s"
-	}
-	return s.Retry.Interval
-}
-
-// stageUnanswered is the outcome an ask takes when nobody answers, with the schema's
-// default (`unanswered: *"refused"`) applied.
-func stageUnanswered(s spec.Stage) string {
-	if s.Ask.Answer.Unanswered == "" {
-		return "refused"
-	}
-	return s.Ask.Answer.Unanswered
 }
 
 // StageOrder returns every stage name in the order the graph `after:` declares, so a
@@ -116,7 +90,7 @@ func stageUnanswered(s spec.Stage) string {
 // stage NAME — a stable, reproducible emission rather than map iteration order.
 //
 // A cycle is an ERROR, and the error NAMES every stage in it: a graph that cannot be
-// linearised is a document defect, and a lowering that silently picked one of the
+// linearised is a document defect, and a runner that silently picked one of the
 // cyclic orders would run the stages in an order nobody wrote (D-LAW-5, fail loud at
 // the source).
 func StageOrder(stages map[string]spec.Stage) ([]string, error) {

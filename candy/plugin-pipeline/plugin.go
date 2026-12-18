@@ -1,112 +1,240 @@
-// Package pluginpipeline — the workflow FRONT-END (domain-neutral).
-// Provides: kind:pipeline (a declared `steps:` workflow as a charly.yml entity,
-// validated by this repo's workflowkit), command:pipeline (the CLI + the standalone agent
-// runtime), verb:pipeline (deterministic probes), and the seven LIFTED WORKFLOW
-// VERBS (verb:agent/probe/ade/generate/emit/media/gate, each reachable as a
-// `<word>: <input>` step from any plan).
-// SDD: the CUE schema (schema/pipeline.cue) is the single source; params are generated
-// (params/cue_types_gen.go); every authored input is validated at load.
+// Package pluginpipeline is the pipeline plugin: the one workflow kind and its command (DESIGN
+// §15.1, D-FLOW-1). It serves `kind:pipeline` — the node body, resolved and validated — and
+// `subcommand:pipeline`, the `charly pipeline run|resume|schedule` command surface. The same server
+// compiles INTO charly in-process (plugins_generated.go) or is served out of process by cmd/serve.
 package pluginpipeline
 
 import (
 	"context"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"sync"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/params"
 	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
+	"github.com/opencharly/sdk/storekit"
 	pb "github.com/opencharly/spec/proto"
+	"github.com/opencharly/spec/spec"
 )
 
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-func NewProvider() pb.ProviderServer { return &provider{} }
-
-func NewMeta() pb.PluginMetaServer {
+// NewMeta returns the shared describe half of the plugin's CharlyServer: its two capabilities and
+// its self-contained CUE schema, via sdk.NewMeta. The kind owns the stage-graph rules the schema
+// cannot express (an `after:` that names no stage, a cycle, an arm count), so it serves `validate`.
+func NewMeta() *sdk.Meta {
 	return sdk.NewMeta([]sdk.ProvidedCapability{
-		{Class: "command", Word: "pipeline"},
-		{Class: "verb", Word: "pipeline"},
-		{Class: "kind", Word: "pipeline", InputDef: "#PipelineValue"},
-		// the LIFTED WORKFLOW VERBS: every stage kind (except the inline
-		// `command`) is an ordinary verb, so `<word>: <input>` reaches it from ANY
-		// plan, not only from a kind:pipeline entity's steps:. The InputDef is the
-		// verb's frozen #Pipeline<Word>Input shape (see verb_input_defs_test.go);
-		// no Primary — a lifted verb is declarative, it never claims a scalar sugar
-		// spelling (D3).
-		{Class: "verb", Word: "agent", InputDef: "#PipelineAgentInput"},
-		{Class: "verb", Word: "probe", InputDef: "#PipelineProbeInput"},
-		{Class: "verb", Word: "ade", InputDef: "#PipelineAdeInput"},
-		{Class: "verb", Word: "generate", InputDef: "#PipelineGenerateInput"},
-		{Class: "verb", Word: "emit", InputDef: "#PipelineEmitInput"},
-		{Class: "verb", Word: "media", InputDef: "#PipelineMediaInput"},
-		{Class: "verb", Word: "gate", InputDef: "#PipelineGateInput"},
+		{Class: "subcommand", Word: kindWord},
+		{Class: "kind", Word: kindWord, InputDef: "#PipelineValue", Validates: true},
 	}, schemaFS)
 }
 
-type provider struct{ pb.UnimplementedProviderServer }
+// server serves the rows of the roles this plugin provides. sdk.Meta answers `describe` and embeds
+// pb.UnimplementedCharlyServer, so every row the plugin does not serve refuses loudly.
+type server struct{ *sdk.Meta }
 
-func (provider) Invoke(ctx context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
-	switch {
-	case req.GetOp() == sdk.OpRun:
-		// OpRun carries BOTH surfaces, split by the reserved word (the same
-		// shape plugin-task uses): the bare word is the command:pipeline CLI;
-		// each LIFTED VERB word routes to its handler (verb_<word>.go) with a
-		// standalone env. An unknown word is a NAMED error — never a fall-through
-		// to the CLI, which would run the wrong thing on a typo.
-		switch req.GetReserved() {
-		case "", "pipeline":
-			var in struct {
-				Args []string `json:"args"`
-			}
-			if len(req.GetParamsJson()) > 0 {
-				_ = json.Unmarshal(req.GetParamsJson(), &in)
-			}
-			ex, xerr := sdk.ExecutorForInvoke(ctx, req.GetExecutorBrokerId())
-			if xerr != nil {
-				return nil, xerr
-			}
-			code, err := runCLI(in.Args, ex)
-			if err != nil {
-				return nil, err
-			}
-			if code != 0 {
-				return nil, fmt.Errorf("pipeline: exit %d", code)
-			}
-			return &pb.InvokeReply{}, nil
-		case "agent":
-			return invokeLiftedVerb(ctx, req, runVerbAgent)
-		case "probe":
-			return invokeLiftedVerb(ctx, req, runVerbProbe)
-		case "ade":
-			return invokeLiftedVerb(ctx, req, runVerbAde)
-		case "generate":
-			return invokeLiftedVerb(ctx, req, runVerbGenerate)
-		case "emit":
-			return invokeLiftedVerb(ctx, req, runVerbEmit)
-		case "media":
-			return invokeLiftedVerb(ctx, req, runVerbMedia)
-		case "gate":
-			return invokeLiftedVerb(ctx, req, runVerbGate)
-		default:
-			return nil, fmt.Errorf("pipeline: unsupported word %q", req.GetReserved())
-		}
+// NewServer is the plugin's CharlyServer: the one constructor cmd/serve passes to transport.Main
+// and the one charly's compiled-in registry names for this plugin.
+func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
-	case req.GetOp() == sdk.OpLoad: // kind decode: validate the entity body against #PipelineValue
-		var body params.Pipeline
-		if len(req.GetParamsJson()) > 0 {
-			if err := json.Unmarshal(req.GetParamsJson(), &body); err != nil {
-				return nil, fmt.Errorf("pipeline entity decode: %w", err)
-			}
-		}
-		if err := workflowkit.ValidatePipeline(&body); err != nil {
-			return nil, err
-		}
-		return &pb.InvokeReply{}, nil
-
-	default: // any other op (check/execute) → verb:pipeline probes
-		return runVerb(req)
+// Resolve answers the `resolve` row for kind:pipeline: the node's resolved value — the body as the
+// pipeline schema carries it, so a key the schema does not know cannot survive — and the sha256
+// digest of exactly the bytes that travel in the reply.
+func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput, error) {
+	node, err := decodeNode(in.GetResolve())
+	if err != nil {
+		return nil, err
 	}
+	p, err := decodeBody(string(node.Identity), node.Body)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline kind: marshal resolved value: %w", err)
+	}
+	var carried spec.Opaque
+	if err := json.Unmarshal(raw, &carried); err != nil {
+		return nil, fmt.Errorf("pipeline kind: decode resolved value: %w", err)
+	}
+	valueBytes, err := json.Marshal(carried)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline kind: marshal resolved value: %w", err)
+	}
+	digest, err := storekit.DigestOf(valueBytes)
+	if err != nil {
+		return nil, fmt.Errorf("pipeline kind: digest resolved value: %w", err)
+	}
+	out, err := json.Marshal(spec.ResolveOutput{Value: carried, Digest: spec.Digest(digest)})
+	if err != nil {
+		return nil, fmt.Errorf("pipeline kind: marshal reply: %w", err)
+	}
+	return &pb.ResolveOutput{Resolve: out}, nil
+}
+
+// Validate answers the `validate` row: the stage-graph rules the schema cannot express, reported
+// as diagnostics so the host shows every one of them rather than the first.
+func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOutput, error) {
+	node, err := decodeNode(in.GetValidate())
+	if err != nil {
+		return nil, err
+	}
+	p, err := decodeBody(string(node.Identity), node.Body)
+	if err != nil {
+		return nil, err
+	}
+	var diags []spec.Diagnostic
+	if verr := workflowkit.ValidatePipeline(&p); verr != nil {
+		diags = append(diags, spec.Diagnostic{Severity: "error", Message: verr.Error()})
+	}
+	reply, err := json.Marshal(struct {
+		Diagnostic []spec.Diagnostic `json:"diagnostic"`
+	}{Diagnostic: diags})
+	if err != nil {
+		return nil, fmt.Errorf("pipeline kind: marshal reply: %w", err)
+	}
+	return &pb.ValidateOutput{Validate: reply}, nil
+}
+
+// decodeNode decodes the #NodeInput a kind method receives.
+func decodeNode(raw []byte) (spec.NodeInput, error) {
+	var node spec.NodeInput
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &node); err != nil {
+			return node, fmt.Errorf("pipeline kind: decode node: %w", err)
+		}
+	}
+	return node, nil
+}
+
+// Run answers the `run` row for subcommand:pipeline: the first terminal frame carries
+// `#RunInput{config}` with `{"args": [...]}`, the command runs with its stdout and stderr relayed
+// as #Stream chunks, and the exit status streams back (D-PROTO-10).
+func (server) Run(stream pb.Charly_RunServer) error {
+	call, err := sdk.ReceiveTerminalCall(stream)
+	if err != nil {
+		return err
+	}
+	var runIn spec.RunInput
+	if len(call.Input()) > 0 {
+		if err := json.Unmarshal(call.Input(), &runIn); err != nil {
+			return fmt.Errorf("pipeline: decode #RunInput: %w", err)
+		}
+	}
+	var cfg struct {
+		Args []string `json:"args"`
+	}
+	if raw, err := json.Marshal(runIn.Config); err == nil {
+		_ = json.Unmarshal(raw, &cfg)
+	}
+	ctx := call.Context()
+	ex, err := sdk.ExecutorForInvoke(ctx, "")
+	if err != nil {
+		return fmt.Errorf("pipeline: host executor: %w", err)
+	}
+	return runStreamed(stream, string(call.Header().CallID), func() (int, error) {
+		return runCLI(ctx, cfg.Args, ex)
+	})
+}
+
+// runStreamed runs the command with its stdout and stderr relayed into the run stream and sends
+// the exit status as the last frame. A command that returns an error reports it on stderr.
+func runStreamed(stream pb.Charly_RunServer, callID string, run func() (int, error)) error {
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		return fmt.Errorf("pipeline: stdout pipe: %w", err)
+	}
+	errR, errW, err := os.Pipe()
+	if err != nil {
+		_ = outR.Close()
+		_ = outW.Close()
+		return fmt.Errorf("pipeline: stderr pipe: %w", err)
+	}
+	oldOut, oldErr := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = outW, errW
+	// A gRPC stream's Send is not safe across goroutines, so every chunk the two relays and the
+	// error path send goes through one lock.
+	var sendMu sync.Mutex
+	send := func(name string, data []byte) {
+		sendMu.Lock()
+		defer sendMu.Unlock()
+		sendChunk(stream, callID, name, data)
+	}
+	var wg sync.WaitGroup
+	relay := func(name string, r *os.File) {
+		defer wg.Done()
+		buf := make([]byte, 32*1024)
+		for {
+			n, rerr := r.Read(buf)
+			if n > 0 {
+				send(name, buf[:n])
+			}
+			if rerr != nil {
+				return
+			}
+		}
+	}
+	wg.Add(2)
+	go relay("stdout", outR)
+	go relay("stderr", errR)
+
+	code, runErr := run()
+	os.Stdout, os.Stderr = oldOut, oldErr
+	_ = outW.Close()
+	_ = errW.Close()
+	wg.Wait()
+	_ = outR.Close()
+	_ = errR.Close()
+
+	if runErr != nil {
+		var ee *sdk.ExitCodeError
+		switch {
+		case errors.As(runErr, &ee) && ee.Code != 0:
+			code = ee.Code
+		case code == 0:
+			code = 1
+		}
+		send("stderr", []byte(runErr.Error()+"\n"))
+	}
+	arm, err := json.Marshal(map[string]any{"exit": map[string]any{"exit_status": code}})
+	if err != nil {
+		return fmt.Errorf("pipeline: encode exit frame: %w", err)
+	}
+	return stream.Send(&pb.TerminalFrame{StreamJson: arm, CallId: callID})
+}
+
+func sendChunk(stream pb.Charly_RunServer, callID, name string, data []byte) {
+	arm, err := json.Marshal(map[string]any{"chunk": map[string]any{
+		"stream": name,
+		"data":   base64.StdEncoding.EncodeToString(data),
+	}})
+	if err != nil {
+		return
+	}
+	_ = stream.Send(&pb.TerminalFrame{StreamJson: arm, CallId: callID})
+}
+
+// CLIMain is the direct command-mode entry (charly fork/execs the binary with the tokens after
+// `charly pipeline`). A pipeline is read through the host's project row, so without a host the
+// command refuses by name rather than reading project files itself.
+func CLIMain(args []string) int {
+	ctx := context.Background()
+	ex, err := sdk.ExecutorForInvoke(ctx, "")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "pipeline: host executor: %v\n", err)
+		return 1
+	}
+	code, runErr := runCLI(ctx, args, ex)
+	if runErr != nil {
+		fmt.Fprintln(os.Stderr, "pipeline: "+runErr.Error())
+		if code == 0 {
+			code = 1
+		}
+	}
+	return code
 }

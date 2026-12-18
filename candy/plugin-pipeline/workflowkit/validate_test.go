@@ -16,7 +16,11 @@ import (
 func validPipeline() *params.Pipeline {
 	return &params.Pipeline{
 		Description: "valid fixture",
-		Args:        map[string]spec.TaskParamSpec{"beds": {Description: "the beds"}},
+		Use: spec.Use{Parameter: map[string]struct {
+			Default     spec.Text    `yaml:"default,omitempty" json:"default,omitempty"`
+			Description spec.Text    `yaml:"description,omitempty" json:"description,omitempty"`
+			One_of      spec.TextSet `yaml:"one_of,omitempty" json:"one_of,omitempty"`
+		}{"beds": {Description: "the beds"}}},
 		Stage: map[string]spec.Stage{
 			"build": stepStage(charlyCmd("build it", `echo build`)),
 			"check": ranAfter(stepStage(charlyCmd("check it", `echo check`)), "build"),
@@ -139,5 +143,21 @@ func TestValidateJoinsEveryProblem(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the joined error does not name %q: %v", want, err)
 		}
+	}
+}
+
+func TestValidateCandyArm(t *testing.T) {
+	p := validPipeline()
+	p.Stage["candies"] = spec.Stage{Candy: []spec.StageRef{"shell-search"}}
+	if err := ValidatePipeline(p); err != nil {
+		t.Fatalf("a stage whose one arm is `candy:` is valid: %v", err)
+	}
+
+	both := spec.Stage{Candy: []spec.StageRef{"shell-search"}, Pipeline: spec.StagePipeline{Pipeline: "verify"}}
+	p = validPipeline()
+	p.Stage["both"] = both
+	err := ValidatePipeline(p)
+	if err == nil || !strings.Contains(err.Error(), "2 arms") {
+		t.Fatalf("a stage setting `candy:` and `pipeline:` must be refused as two arms: %v", err)
 	}
 }
