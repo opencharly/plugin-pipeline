@@ -6,11 +6,14 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #PipelineSchedule — the cron a declared schedule fires (D-FLOW-1): a 5-field cron, the grammar a
+// #Cron — five whitespace-separated fields.
+type Cron string
+
+// #Schedule — the cron a declared schedule fires (D-FLOW-1): a 5-field cron, the grammar a
 // k8s CronJob and a GitHub Actions `on.schedule` use. A due cron starts `charly pipeline run
 // <name>`, never a second runner.
-type PipelineSchedule struct {
-	Cron string `yaml:"cron,omitempty" json:"cron"`
+type Schedule struct {
+	Cron Cron `yaml:"cron,omitempty" json:"cron"`
 }
 
 // #Pipeline — the authored `pipeline:` node body (DESIGN.cue `#Pipeline`).
@@ -30,7 +33,7 @@ type Pipeline struct {
 
 	Output_file spec.TextSet `yaml:"output_file,omitempty" json:"output_file,omitempty"`
 
-	Schedule PipelineSchedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
+	Schedule Schedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
 
 	Stage map[string]spec.Stage `yaml:"stage,omitempty" json:"stage"`
 }

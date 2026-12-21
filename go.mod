@@ -1,11 +1,11 @@
-module github.com/opencharly/plugin-pipeline/candy/plugin-pipeline
+module github.com/opencharly/plugin-pipeline
 
 go 1.27.5
 
 require (
 	cuelang.org/go v0.18.0
-	github.com/opencharly/sdk v0.2026352.110
-	github.com/opencharly/spec v0.2026352.1844
+	github.com/opencharly/sdk v0.2026355.1624
+	github.com/opencharly/spec v0.2026355.1534
 	google.golang.org/grpc v1.86.0
 )
 

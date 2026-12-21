@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/params"
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/workflowkit"
+	"github.com/opencharly/plugin-pipeline/params"
+	"github.com/opencharly/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/spec/spec"
 )

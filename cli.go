@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/workflowkit"
+	"github.com/opencharly/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
 )
 
-// runCLI is the `charly pipeline` command surface (DESIGN §15.1, §22):
+// runCLI is the `charly pipeline` command surface (D-FLOW-1):
 //
 //	pipeline run <name> [--args-json <json-object>]
 //	pipeline resume <name> [--approve yes|no] [--response-json <json-object>] [--cancel]

@@ -1,0 +1,48 @@
+# The release of this plugin: one multi-platform OCI image, published through the org's shared
+# plugin-release workflow. This caller holds no build logic. It publishes on the completion of the
+# org's tag-on-merge workflow, when that run succeeded, for the repository's newest `v*` tag; a pull
+# request and a manual dispatch build the image without publishing it.
+
+name: release
+
+on:
+  workflow_run:
+    workflows: ["tag-on-merge"]
+    types: [completed]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  tag:
+    runs-on: ${{ vars.CI_RUNNER_LABEL || 'ubuntu-latest' }}
+    permissions: {}
+    outputs:
+      tag: ${{ steps.newest.outputs.tag }}
+    steps:
+      - id: newest
+        env:
+          EVENT: ${{ github.event_name }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT}" != "workflow_run" ] || [ "${CONCLUSION}" != "success" ]; then
+            echo "tag=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          tag="$(git ls-remote --tags --refs "https://github.com/${REPO}" 'v*' \
+            | sed 's#.*refs/tags/##' | sort -V | tail -1)"
+          [ -n "${tag}" ] || { echo "::error::no v* tag"; exit 1; }
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: tag
+    if: github.event_name != 'workflow_run' || needs.tag.outputs.tag != ''
+    uses: opencharly/.github/.github/workflows/plugin-release.yml@v2026.354.1249
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
+      push: ${{ github.event_name == 'workflow_run' }}
+    permissions:
+      contents: read
+      packages: write

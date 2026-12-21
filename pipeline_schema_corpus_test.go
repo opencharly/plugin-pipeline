@@ -1,8 +1,8 @@
 package pluginpipeline
 
 // pipeline_schema_corpus_test.go — the closedness corpus for the `kind: pipeline`
-// AUTHORED body, which is THIS repo's own CUE (`schema/pipeline.cue`'s `#PipelineValue` /
-// `#PipelineSchedule`) plus the CONTRACT's stage vocabulary it imports
+// AUTHORED body, which is THIS repo's own CUE (`schema/pipeline.cue`'s `#Pipeline` /
+// `#Schedule`) plus the CONTRACT's stage vocabulary it imports
 // (`spec/schema/stage.cue`: `#Stage` / `#StageAlt` / `#StageAsk` / `#Retry` / `#Lane`).
 //
 // The authored body is `stage:` (a MAP of stages) and the stage's fields are the contract's, so the
@@ -43,14 +43,14 @@ func pipelineValueUnify(t *testing.T, schema cue.Value, defName, value string) e
 	return def.Unify(val).Validate(cue.Concrete(false), cue.Final())
 }
 
-// TestPipelineValueClosedness is the authored `kind: pipeline` body's closedness corpus:
+// TestPipelineClosedness is the authored `kind: pipeline` body's closedness corpus:
 // the four arms and every scheduling field are ADMITTED, and every shape the contract or
 // this repo's body closes is REFUSED.
-func TestPipelineValueClosedness(t *testing.T) {
+func TestPipelineClosedness(t *testing.T) {
 	schema := servedUnit(t)
-	def := schema.LookupPath(cue.ParsePath("#PipelineValue"))
+	def := schema.LookupPath(cue.ParsePath("#Pipeline"))
 	if err := def.Err(); err != nil {
-		t.Fatalf("lookup #PipelineValue: %v", err)
+		t.Fatalf("lookup #Pipeline: %v", err)
 	}
 
 	for _, tc := range []struct {
@@ -194,17 +194,17 @@ func TestPipelineBodyFieldsAreDesigns(t *testing.T) {
 		value  string
 		reject bool
 	}{
-		{"need and use parameters", "#PipelineValue", `{description: "d", need: {parameter: {tag: {description: "the release"}}}, use: {parameter: {bed: {default: "web"}}}, ` + stage + `}`, false},
-		{"a lane over a declared parameter, as the skill writes it", "#PipelineValue", `{description: "Check each bed.", use: {parameter: {beds: {description: "The beds to check, one per line.", default: "web-pod"}}}, stage: {check: {lane: {over: "beds"}, step: {step: [{check: "the bed passes", command: "charly check live \"$LANE_ITEM\""}]}}}}`, false},
-		{"input and output files", "#PipelineValue", `{description: "d", input_file: ["a.yml"], output_file: ["b.yml"], ` + stage + `}`, false},
-		{"a declared schedule", "#PipelineValue", `{description: "d", schedule: {cron: "0 3 * * *"}, ` + stage + `}`, false},
-		{"a schedule without its cron", "#PipelineSchedule", `{}`, true},
-		{"a schedule with a timezone", "#PipelineSchedule", `{cron: "0 3 * * *", timezone: "UTC"}`, true},
-		{"an engine word", "#PipelineValue", `{description: "d", engine: "lobster", ` + stage + `}`, true},
-		{"an args map", "#PipelineValue", `{description: "d", args: {x: {description: "y"}}, ` + stage + `}`, true},
-		{"a triggers list", "#PipelineValue", `{description: "d", triggers: [{manual: true}], ` + stage + `}`, true},
-		{"a config bag", "#PipelineValue", `{description: "d", config: {a: 1}, ` + stage + `}`, true},
-		{"inline entities", "#PipelineValue", `{description: "d", entities: {x: {}}, ` + stage + `}`, true},
+		{"need and use parameters", "#Pipeline", `{description: "d", need: {parameter: {tag: {description: "the release"}}}, use: {parameter: {bed: {default: "web"}}}, ` + stage + `}`, false},
+		{"a lane over a declared parameter, as the skill writes it", "#Pipeline", `{description: "Check each bed.", use: {parameter: {beds: {description: "The beds to check, one per line.", default: "web-pod"}}}, stage: {check: {lane: {over: "beds"}, step: {step: [{check: "the bed passes", command: "charly check live \"$LANE_ITEM\""}]}}}}`, false},
+		{"input and output files", "#Pipeline", `{description: "d", input_file: ["a.yml"], output_file: ["b.yml"], ` + stage + `}`, false},
+		{"a declared schedule", "#Pipeline", `{description: "d", schedule: {cron: "0 3 * * *"}, ` + stage + `}`, false},
+		{"a schedule without its cron", "#Schedule", `{}`, true},
+		{"a schedule with a timezone", "#Schedule", `{cron: "0 3 * * *", timezone: "UTC"}`, true},
+		{"an engine word", "#Pipeline", `{description: "d", engine: "lobster", ` + stage + `}`, true},
+		{"an args map", "#Pipeline", `{description: "d", args: {x: {description: "y"}}, ` + stage + `}`, true},
+		{"a triggers list", "#Pipeline", `{description: "d", triggers: [{manual: true}], ` + stage + `}`, true},
+		{"a config bag", "#Pipeline", `{description: "d", config: {a: 1}, ` + stage + `}`, true},
+		{"inline entities", "#Pipeline", `{description: "d", entities: {x: {}}, ` + stage + `}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := pipelineValueUnify(t, schema, tc.def, tc.value)

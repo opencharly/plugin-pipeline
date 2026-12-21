@@ -1,12 +1,11 @@
-// Package pluginpipeline is the pipeline plugin: the one workflow kind and its command (DESIGN
-// §15.1, D-FLOW-1). It serves `kind:pipeline` — the node body, resolved and validated — and
+// Package pluginpipeline is the pipeline plugin: the one workflow kind and its command
+// (D-FLOW-1). It serves `kind:pipeline` — the node body, resolved and validated — and
 // `subcommand:pipeline`, the `charly pipeline run|resume|schedule` command surface. The same server
-// compiles INTO charly in-process (plugins_generated.go) or is served out of process by cmd/serve.
+// is served as a process by cmd/serve.
 package pluginpipeline
 
 import (
 	"context"
-	"embed"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -14,32 +13,27 @@ import (
 	"os"
 	"sync"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/workflowkit"
+	"github.com/opencharly/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/storekit"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
 
-//go:embed schema/*.cue
-var schemaFS embed.FS
-
-// NewMeta returns the shared describe half of the plugin's CharlyServer: its two capabilities and
-// its self-contained CUE schema, via sdk.NewMeta. The kind owns the stage-graph rules the schema
-// cannot express (an `after:` that names no stage, a cycle, an arm count), so it serves `validate`.
+// NewMeta is what the plugin says about itself: its module and the methods of its two keys
+// (D-PROTO-5, D-PLUG-1). Its schemas are the CUE module in schema/, which core reads as data.
 func NewMeta() *sdk.Meta {
-	return sdk.NewMeta([]sdk.ProvidedCapability{
-		{Class: "subcommand", Word: kindWord},
-		{Class: "kind", Word: kindWord, InputDef: "#PipelineValue", Validates: true},
-	}, schemaFS)
+	d := spec.DescribeOutput{Module: "github.com/opencharly/plugin-pipeline"}
+	d.Method.Kind = map[string][]spec.Word{kindWord: {"resolve", "validate"}}
+	d.Method.Subcommand = map[string][]spec.Word{kindWord: {"run"}}
+	return sdk.NewMeta(d)
 }
 
 // server serves the rows of the roles this plugin provides. sdk.Meta answers `describe` and embeds
 // pb.UnimplementedCharlyServer, so every row the plugin does not serve refuses loudly.
 type server struct{ *sdk.Meta }
 
-// NewServer is the plugin's CharlyServer: the one constructor cmd/serve passes to transport.Main
-// and the one charly's compiled-in registry names for this plugin.
+// NewServer is the plugin's CharlyServer: the one constructor cmd/serve passes to sdk.Main.
 func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
 // Resolve answers the `resolve` row for kind:pipeline: the node's resolved value — the body as the

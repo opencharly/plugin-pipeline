@@ -1,6 +1,22 @@
-# Makes this plugin repo a PROJECT so its own candy is actually gated: without a root
-# charly.yml the repo is "project-less", charly scans NO candies, and `charly box
-# validate` exits 0 on any manifest.
-discover:
-    - path: candy
-      recursive: true
+plugin-pipeline:
+    description: |-
+        The pipeline plugin: the one workflow kind and its command (DESIGN D-FLOW-1). It serves the
+        one word `pipeline` as `kind:pipeline` — a named set of stages run in the host venue, ordered
+        by `after:`, whose body is this plugin's own `#Pipeline` — and as `subcommand:pipeline`, the
+        `charly pipeline run|resume|schedule` command. The kind's `validate` method owns the
+        stage-graph rules the schema cannot express.
+    module: github.com/opencharly/plugin-pipeline
+    provide:
+        kind: {pipeline: {}}
+        subcommand: {pipeline: {}}
+    step:
+        - check: the pipeline plugin's Go module and its schema ship
+          command: test -f go.mod && test -f plugin.go && test -f schema/pipeline.cue
+
+pipeline:
+    skill:
+        description: "`charly pipeline` / kind:pipeline / pipeline run / pipeline resume / pipeline schedule / a stage graph"
+        family: pipeline
+        owner: plugin-pipeline
+        trigger:
+            - "`charly pipeline` / kind:pipeline / pipeline run / pipeline resume / pipeline schedule / a stage graph"

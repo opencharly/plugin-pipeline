@@ -6,8 +6,8 @@ description: 'The `charly pipeline` command and the `pipeline` kind: authoring a
 
 # charly pipeline — the one workflow kind
 
-A pipeline is a named set of stages run in the host venue, ordered by `after:` (DESIGN §15.1,
-D-FLOW-1). `candy/plugin-pipeline` serves it as `kind:pipeline` and as `subcommand:pipeline`,
+A pipeline is a named set of stages run in the host venue, ordered by `after:` (DESIGN
+D-FLOW-1). `plugin-pipeline` serves it as `kind:pipeline` and as `subcommand:pipeline`,
 the `charly pipeline` command, over the method-table service.
 
 ## When to load

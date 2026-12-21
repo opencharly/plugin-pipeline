@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/params"
+	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/spec/spec"
 )
 

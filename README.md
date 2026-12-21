@@ -21,15 +21,17 @@ The plugin is an out-of-tree Go module served over the method-table service. One
 
 ## Layout
 
-- `candy/plugin-pipeline/` — the module: `plugin.go` (the server), `cli.go` (the command),
-  `entity.go`, `runner.go`, `workflowkit/` (the stage model and the stage-graph rules),
-  `schema/pipeline.cue`, `params/cue_types_gen.go`, `cmd/serve/main.go`.
-- `charly.yml` — the root manifest (`discover: candy`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
+The repository is the plugin's one candy and its one Go module:
+
+- `charly.yml` — the `plugin-pipeline:` candy (`module:`, `provide:`) and the `pipeline:` skill node.
+- `plugin.go` (the server), `cli.go` (the command), `entity.go`, `runner.go`, `workflowkit/` (the
+  stage model and the stage-graph rules), `schema/pipeline.cue`, `params/cue_types_gen.go`,
+  `cmd/serve/main.go`.
+- `.github/workflows/` — the CalVer tag at every merge commit, and the release image.
 
 ## Related
 
-- `/charly-pipeline:pipeline` — the `charly pipeline` reference, projected from this candy's
-  `pipeline-skill:` entity.
+- `/charly-pipeline:pipeline` — the `charly pipeline` reference, the skill `.agents/skills/pipeline/SKILL.md`,
+  routed by the `pipeline:` node in `charly.yml`.
 - `/charly-internals:plugin` — the plugin model.
 - [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.

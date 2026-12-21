@@ -5,11 +5,11 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/params"
+	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/sdk"
 )
 
-// runner.go — the seam between the command surface and the stage runner (DESIGN §15.1, D-FLOW-1):
+// runner.go — the seam between the command surface and the stage runner (D-FLOW-1):
 // `charly pipeline run <name>` is the one runner, and `resume` and `schedule` are CLI maintenance
 // over the pipelines a project declares. The command surface (cli.go) resolves and validates the
 // pipeline, then hands one request to the function below; the runner owns execution.

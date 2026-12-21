@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/opencharly/plugin-pipeline/candy/plugin-pipeline/params"
+	"github.com/opencharly/plugin-pipeline/params"
 )
 
 // stageNameRe is the contract's #EntityRef grammar, which #StageName and #StageRef both

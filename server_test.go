@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -28,29 +29,24 @@ func nodeInput(t *testing.T, name, body string) []byte {
 	return raw
 }
 
-// TestDescribeAdvertisesTheTwoRoles: the plugin serves one word in two roles — the kind (with the
-// validate row, which owns the stage-graph rules) and the subcommand — and nothing else.
-func TestDescribeAdvertisesTheTwoRoles(t *testing.T) {
-	caps, err := NewMeta().Describe(context.Background(), &pb.Empty{})
+// TestDescribeNamesTheModuleAndTheMethods: the reply is the module and the methods of the two keys
+// of the one word, and nothing else (D-PROTO-5).
+func TestDescribeNamesTheModuleAndTheMethods(t *testing.T) {
+	reply, err := NewMeta().Describe(context.Background(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("Describe: %v", err)
 	}
-	var got []string
-	for _, c := range caps.GetProvided() {
-		got = append(got, c.GetClass()+":"+c.GetWord())
+	const want = `{"module":"github.com/opencharly/plugin-pipeline","method":{"kind":{"pipeline":["resolve","validate"]},"subcommand":{"pipeline":["run"]}}}`
+	var got, expected any
+	if err := json.Unmarshal(reply.GetDescribe(), &got); err != nil {
+		t.Fatalf("decode the reply: %v", err)
 	}
-	if len(got) != 2 || !contains(got, "kind:pipeline") || !contains(got, "subcommand:pipeline") {
-		t.Fatalf("capabilities = %v, want exactly kind:pipeline and subcommand:pipeline", got)
+	if err := json.Unmarshal([]byte(want), &expected); err != nil {
+		t.Fatal(err)
 	}
-}
-
-func contains(xs []string, x string) bool {
-	for _, e := range xs {
-		if e == x {
-			return true
-		}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatalf("describe = %s, want %s", reply.GetDescribe(), want)
 	}
-	return false
 }
 
 // TestResolveReturnsTheBodyAndItsDigest: the resolved value carries the body as the schema knows
