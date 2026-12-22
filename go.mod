@@ -6,6 +6,7 @@ require (
 	cuelang.org/go v0.18.0
 	github.com/opencharly/sdk v0.2026356.439
 	github.com/opencharly/spec v0.2026356.358
+	go.yaml.in/yaml/v4 v4.0.0
 	google.golang.org/grpc v1.86.0
 )
 
@@ -23,7 +24,6 @@ require (
 	github.com/protocolbuffers/txtpbfmt v0.0.0-20261204212908-c14cacc311d3 // indirect
 	github.com/rogpeppe/go-internal v1.16.1-0.20261005065351-38c169d642f5 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	go.yaml.in/yaml/v4 v4.0.0 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect

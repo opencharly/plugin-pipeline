@@ -1,3 +1,5 @@
+repo: opencharly/plugin-pipeline
+
 plugin-pipeline:
     description: |-
         The pipeline plugin: the one workflow kind and its command (DESIGN D-FLOW-1). It serves the
@@ -13,9 +15,10 @@ plugin-pipeline:
         - check: the pipeline plugin's Go module and its schema ship
           command: test -f go.mod && test -f plugin.go && test -f schema/pipeline.cue
 
-pipeline:
+pipeline-skill:
     skill:
-        description: "`charly pipeline` / kind:pipeline / pipeline run / pipeline resume / pipeline schedule / a stage graph"
+        description: Author a stage graph, run it, answer its ask, and schedule it.
+        location: .agents/skills/pipeline/SKILL.md
         family: pipeline
         owner: plugin-pipeline
         trigger:

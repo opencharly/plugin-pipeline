@@ -24,7 +24,7 @@ The plugin is an out-of-tree Go module served over the method-table service. One
 
 The repository is the plugin's one candy and its one Go module:
 
-- `charly.yml` — the `plugin-pipeline:` candy (`module:`, `provide:`) and the `pipeline:` skill node.
+- `charly.yml` — the `plugin-pipeline:` candy (`module:`, `provide:`) and the `pipeline-skill:` node.
 - `plugin.go` (the server), `cli.go` (the command), `entity.go`, `runner.go`, `workflowkit/` (the
   stage model and the stage-graph rules), `schema/`, `params/`,
   `cmd/serve/main.go`.
