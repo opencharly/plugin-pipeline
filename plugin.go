@@ -42,7 +42,7 @@ func NewServer() pb.CharlyServer { return server{NewMeta()} }
 // exactly the bytes that travel. The value is the body as core sends it, validated against #Pipeline
 // with its defaults applied (D-DEF-3), so nothing is added to it or dropped from it.
 func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput, error) {
-	node, err := decodeNode(in.GetResolve())
+	node, err := decodeInput[spec.NodeInput](in.GetResolve())
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,7 @@ func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput
 // Validate answers the `validate` row: the stage-graph rules the schema cannot express, reported
 // as diagnostics so the host shows every one of them rather than the first.
 func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOutput, error) {
-	node, err := decodeNode(in.GetValidate())
+	node, err := decodeInput[spec.ValidateInput](in.GetValidate())
 	if err != nil {
 		return nil, err
 	}
@@ -85,15 +85,15 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 	return &pb.ValidateOutput{Validate: reply}, nil
 }
 
-// decodeNode decodes the #NodeInput a kind method receives.
-func decodeNode(raw []byte) (spec.NodeInput, error) {
-	var node spec.NodeInput
+// decodeInput decodes what a kind method receives into the type spec gives that method's input.
+func decodeInput[T spec.NodeInput | spec.ValidateInput](raw []byte) (T, error) {
+	var in T
 	if len(raw) > 0 {
-		if err := json.Unmarshal(raw, &node); err != nil {
-			return node, fmt.Errorf("pipeline kind: decode node: %w", err)
+		if err := json.Unmarshal(raw, &in); err != nil {
+			return in, fmt.Errorf("pipeline kind: decode input: %w", err)
 		}
 	}
-	return node, nil
+	return in, nil
 }
 
 // Run answers the `run` row for subcommand:pipeline: the first terminal frame carries

@@ -90,7 +90,16 @@ func TestResolveReturnsTheBodyAndItsDigest(t *testing.T) {
 func TestValidateReportsEveryStageGraphRule(t *testing.T) {
 	validate := func(body string) []spec.Diagnostic {
 		t.Helper()
-		out, err := (server{}).Validate(context.Background(), &pb.ValidateInput{Validate: nodeInput(t, "p", body)})
+		var b spec.Opaque
+		if err := json.Unmarshal([]byte(body), &b); err != nil {
+			t.Fatalf("body: %v", err)
+		}
+		input, err := json.Marshal(spec.ValidateInput{Identity: "p", Body: b, Repo_root: "/project",
+			Stack: map[string][]spec.Ref{"web": {"nginx"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := (server{}).Validate(context.Background(), &pb.ValidateInput{Validate: input})
 		if err != nil {
 			t.Fatalf("Validate: %v", err)
 		}

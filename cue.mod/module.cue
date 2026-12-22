@@ -4,6 +4,6 @@ language: {
 }
 deps: {
 	"github.com/opencharly/spec@v0": {
-		v: "v0.2026356.957"
+		v: "v0.2026356.1038"
 	}
 }
