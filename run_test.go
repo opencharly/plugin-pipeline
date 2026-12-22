@@ -112,9 +112,9 @@ func TestRunStreamedReportsAFailureAsExitStatus(t *testing.T) {
 	}
 }
 
-// TestRunRefusesWithoutAHost: the run row reads the pipeline through the host, so with no host
-// socket it fails by name rather than starting a run it cannot resolve.
-func TestRunRefusesWithoutAHost(t *testing.T) {
+// runWith sends one first frame whose #RunInput carries config, with no host to answer.
+func runWith(t *testing.T, config map[string]any) error {
+	t.Helper()
 	t.Setenv("CHARLY_HOST_SOCKET", "")
 	id := strings.Repeat("a", 32)
 	header, err := json.Marshal(map[string]any{
@@ -126,13 +126,50 @@ func TestRunRefusesWithoutAHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input, err := json.Marshal(map[string]any{"config": map[string]any{"args": []string{"run", "nightly"}}})
+	input, err := json.Marshal(map[string]any{"config": config, "directory": "/work"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stream := &fakeRunStream{frames: []*pb.TerminalFrame{{HeaderJson: header, CallId: id, InputJson: input}}}
-	err = (server{}).Run(stream)
+	return (server{}).Run(&fakeRunStream{frames: []*pb.TerminalFrame{{HeaderJson: header, CallId: id, InputJson: input}}})
+}
+
+// TestRunRefusesWithoutAHost: the run row reads the pipeline through the host, so with no host
+// socket it fails by name rather than starting a run it cannot resolve.
+func TestRunRefusesWithoutAHost(t *testing.T) {
+	err := runWith(t, map[string]any{"args": []string{"run", "nightly"}})
 	if err == nil || !strings.Contains(err.Error(), "host executor") {
 		t.Fatalf("Run = %v, want an error naming the host executor", err)
+	}
+}
+
+// TestRunRefusesArgumentsTheSchemaRefuses: `config` is a #PipelineSubcommand. A value that is none
+// is refused before the host is asked, never read as a command without arguments; and the schema the
+// plugin ships gives the same verdict on each value.
+func TestRunRefusesArgumentsTheSchemaRefuses(t *testing.T) {
+	unit := servedUnit(t)
+	for name, c := range map[string]struct {
+		config map[string]any
+		valid  bool
+	}{
+		"arguments":       {map[string]any{"args": []string{"run", "nightly"}}, true},
+		"no argument":     {map[string]any{"args": []string{}}, true},
+		"args is no list": {map[string]any{"args": "run nightly"}, false},
+		"args is absent":  {map[string]any{}, false},
+		"args is null":    {map[string]any{"args": nil}, false},
+		"another field":   {map[string]any{"args": []string{"run"}, "flag": true}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw, err := json.Marshal(c.config)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if verdict := pipelineValueUnify(t, unit, "#PipelineSubcommand", string(raw)); (verdict == nil) != c.valid {
+				t.Errorf("the schema says %v of %s, want valid=%v", verdict, raw, c.valid)
+			}
+			err = runWith(t, c.config)
+			if refused := err != nil && strings.Contains(err.Error(), "#PipelineSubcommand"); refused == c.valid {
+				t.Errorf("Run = %v for %s, want refused=%v", err, raw, !c.valid)
+			}
+		})
 	}
 }

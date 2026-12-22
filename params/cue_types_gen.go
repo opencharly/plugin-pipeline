@@ -38,6 +38,12 @@ type Pipeline struct {
 	Stage map[string]Stage `yaml:"stage,omitempty" json:"stage"`
 }
 
+// #PipelineSubcommand — the arguments after the word `pipeline`, as `run` receives them in
+// `#RunInput.config`; the first names the operation: run, resume or schedule.
+type PipelineSubcommand struct {
+	Args []string `yaml:"args,omitempty" json:"args"`
+}
+
 type StageFields struct {
 	After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
 

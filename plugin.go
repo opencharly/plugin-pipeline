@@ -5,6 +5,7 @@
 package pluginpipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/storekit"
@@ -95,7 +97,7 @@ func decodeNode(raw []byte) (spec.NodeInput, error) {
 }
 
 // Run answers the `run` row for subcommand:pipeline: the first terminal frame carries
-// `#RunInput{config}` with `{"args": [...]}`, the command runs with its stdout and stderr relayed
+// `#RunInput`, whose `config` is a #PipelineSubcommand, the command runs with its stdout and stderr relayed
 // as #Stream chunks, and the exit status streams back (D-PROTO-10).
 func (server) Run(stream pb.Charly_RunServer) error {
 	call, err := sdk.ReceiveTerminalCall(stream)
@@ -108,11 +110,9 @@ func (server) Run(stream pb.Charly_RunServer) error {
 			return fmt.Errorf("pipeline: decode #RunInput: %w", err)
 		}
 	}
-	var cfg struct {
-		Args []string `json:"args"`
-	}
-	if raw, err := json.Marshal(runIn.Config); err == nil {
-		_ = json.Unmarshal(raw, &cfg)
+	cmd, err := decodeSubcommand(runIn.Config)
+	if err != nil {
+		return err
 	}
 	ctx := call.Context()
 	ex, err := sdk.ExecutorForInvoke(ctx, "")
@@ -120,8 +120,27 @@ func (server) Run(stream pb.Charly_RunServer) error {
 		return fmt.Errorf("pipeline: host executor: %w", err)
 	}
 	return runStreamed(stream, string(call.Header().CallID), func() (int, error) {
-		return runCLI(ctx, cfg.Args, ex)
+		return runCLI(ctx, cmd.Args, ex)
 	})
+}
+
+// decodeSubcommand reads `#RunInput.config` as the #PipelineSubcommand it must be. A value that is
+// none is refused by name, so it never runs as a command without arguments.
+func decodeSubcommand(config map[string]any) (params.PipelineSubcommand, error) {
+	var cmd params.PipelineSubcommand
+	raw, err := json.Marshal(config)
+	if err != nil {
+		return cmd, fmt.Errorf("pipeline: marshal the arguments: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cmd); err != nil {
+		return cmd, fmt.Errorf("pipeline: %s is no #PipelineSubcommand: %w", raw, err)
+	}
+	if cmd.Args == nil {
+		return cmd, fmt.Errorf("pipeline: %s is no #PipelineSubcommand: it has no args", raw)
+	}
+	return cmd, nil
 }
 
 // runStreamed runs the command with its stdout and stderr relayed into the run stream and sends

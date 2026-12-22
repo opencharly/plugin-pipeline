@@ -64,7 +64,7 @@ func TestRunReadsThePipelineFromCore(t *testing.T) {
 	}
 	id := strings.Repeat("a", 32)
 	header := `{"call_id":"` + id + `","key":"subcommand:pipeline","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`
-	if err := stream.Send(&pb.TerminalFrame{HeaderJson: []byte(header), CallId: id, InputJson: []byte(`{"config":{"args":["run","nightly"]}}`)}); err != nil {
+	if err := stream.Send(&pb.TerminalFrame{HeaderJson: []byte(header), CallId: id, InputJson: []byte(`{"config":{"args":["run","nightly"]},"directory":"/work"}`)}); err != nil {
 		t.Fatalf("send: %v", err)
 	}
 	var stderr strings.Builder

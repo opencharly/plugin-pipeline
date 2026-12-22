@@ -1,4 +1,5 @@
-// pipeline.cue — the plugin's own schema (SDD single source): the `kind: pipeline` node body.
+// pipeline.cue — the plugin's own schema (SDD single source): the `kind: pipeline` node body and the
+// arguments of `charly pipeline`. Core finds both by the word's name (D-SCH-10).
 //
 // A pipeline is the one workflow kind (D-FLOW-1): a named set of stages run in the host venue,
 // ordered by `after:`. A stage's own shape is in stage.cue.
@@ -37,3 +38,7 @@ import "github.com/opencharly/spec/schema"
 	schedule?:    #Schedule
 	stage!:       {[schema.#Name]: #Stage}
 }
+
+// #PipelineSubcommand — the arguments after the word `pipeline`, as `run` receives them in
+// `#RunInput.config`; the first names the operation: run, resume or schedule.
+#PipelineSubcommand: {args!: [...string]}
