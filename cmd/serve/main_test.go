@@ -6,12 +6,16 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"github.com/opencharly/sdk/plugintest"
+	"github.com/opencharly/spec/callerror"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 const graph = `{"description":"d","stage":{"build":{"step":[{"run":"x","command":"true"}]}}}`
@@ -28,13 +32,33 @@ func TestAStartedPluginAnswersItsMethods(t *testing.T) {
 	if got := string(described.GetDescribe()); got != want {
 		t.Fatalf("describe answered %s, want %s", got, want)
 	}
-	const node = `{"identity":"p","body":{"description":"d","stage":{"a":{"after":["gone"],"step":[{"run":"x","command":"true"}]}}}}`
+	const node = `{"identity":"p","body":{"description":"d","stage":{"a":{"after":["gone"],"step":[{"run":"x","command":"true"}]}}},"reference":{},"repo_root":"/project","node":{},"stack":{}}`
 	validated, err := plugin.Validate(t.Context(), &pb.ValidateInput{Validate: []byte(node)})
 	if err != nil {
 		t.Fatalf("validate: %v", err)
 	}
 	if got := string(validated.GetValidate()); !strings.Contains(got, "gone") {
 		t.Fatalf("validate answered %s, want a diagnostic naming the unknown stage", got)
+	}
+}
+
+// TestAFailedCallEndsWithItsError: over the wire a request the plugin cannot take is an #Error with its code,
+// and one about a node names it (D-PROTO-7).
+func TestAFailedCallEndsWithItsError(t *testing.T) {
+	plugin := plugintest.Start(t, ".", nil)
+	for name, c := range map[string]struct{ input, identity string }{
+		"no input":             {``, ""},
+		"an incomplete one":    {`{"identity":"p","body":{}}`, ""},
+		"a body it can't read": {`{"identity":"p","body":{"stage":"none"},"reference":{},"repo_root":"/project","node":{},"stack":{}}`, "p"},
+	} {
+		_, err := plugin.Validate(t.Context(), &pb.ValidateInput{Validate: []byte(c.input)})
+		var said *callerror.Error
+		if !errors.As(callerror.Received(err, nil), &said) || said.Said.Code != "invalid" || string(said.Said.Identity) != c.identity {
+			t.Errorf("%s: %v, want the code invalid and the identity %q", name, err, c.identity)
+		}
+	}
+	if _, err := plugin.Resolve(t.Context(), &pb.ResolveInput{}); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("resolve of no input: %v, want invalid", err)
 	}
 }
 

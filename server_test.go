@@ -22,7 +22,7 @@ func nodeInput(t *testing.T, name, body string) []byte {
 	if err := json.Unmarshal([]byte(body), &b); err != nil {
 		t.Fatalf("body: %v", err)
 	}
-	raw, err := json.Marshal(spec.NodeInput{Identity: spec.Ref(name), Body: b})
+	raw, err := json.Marshal(spec.NodeInput{Identity: spec.Ref(name), Body: b, Reference: map[string]spec.Resolved{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestValidateReportsEveryStageGraphRule(t *testing.T) {
 		}
 		input, err := json.Marshal(spec.ValidateInput{Identity: "p", Body: b, Repo_root: "/project",
 			Reference: map[string]spec.Ref{"release": "shop.release"},
-			Node:      map[string]spec.KindNode{"shop.release": {Identity: "release", Kind: "pipeline", Body: b}},
+			Node:      map[string]spec.KindNode{"shop.release": {Identity: "release", Kind: "pipeline", Body: b, Reference: map[string]spec.Ref{}}},
 			Stack:     map[string][]spec.Ref{"web": {"nginx"}}})
 		if err != nil {
 			t.Fatal(err)
