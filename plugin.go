@@ -5,16 +5,10 @@
 package pluginpipeline
 
 import (
-	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"os"
-	"sync"
 
-	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/plugin-pipeline/workflowkit"
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/storekit"
@@ -96,146 +90,18 @@ func decodeInput[T spec.NodeInput | spec.ValidateInput](raw []byte) (T, error) {
 	return in, nil
 }
 
-// Run answers the `run` row for subcommand:pipeline: the first terminal frame carries
-// `#RunInput`, whose `config` is a #PipelineSubcommand, the command runs with its stdout and stderr relayed
-// as #Stream chunks, and the exit status streams back (D-PROTO-10).
+// Run answers the `run` row of subcommand:pipeline. sdk reads the call and streams the output and the
+// exit status (D-PROTO-10); a command that knows its exit status carries it in an *ExitCodeError.
 func (server) Run(stream pb.Charly_RunServer) error {
-	call, err := sdk.ReceiveTerminalCall(stream)
-	if err != nil {
-		return err
-	}
-	var runIn spec.RunInput
-	if len(call.Input()) > 0 {
-		if err := json.Unmarshal(call.Input(), &runIn); err != nil {
-			return fmt.Errorf("pipeline: decode #RunInput: %w", err)
+	return sdk.ServeCommand(stream, kindWord, func(ctx context.Context, c sdk.Command) error {
+		ex, err := sdk.ExecutorForInvoke(ctx, "")
+		if err != nil {
+			return fmt.Errorf("pipeline: host executor: %w", err)
 		}
-	}
-	cmd, err := decodeSubcommand(runIn.Config)
-	if err != nil {
+		code, err := runCLI(ctx, c.Args, ex)
+		if code != 0 {
+			return &sdk.ExitCodeError{Code: code, Err: err}
+		}
 		return err
-	}
-	ctx := call.Context()
-	ex, err := sdk.ExecutorForInvoke(ctx, "")
-	if err != nil {
-		return fmt.Errorf("pipeline: host executor: %w", err)
-	}
-	return runStreamed(stream, string(call.Header().CallID), func() (int, error) {
-		return runCLI(ctx, cmd.Args, ex)
 	})
-}
-
-// decodeSubcommand reads `#RunInput.config` as the #PipelineSubcommand it must be. A value that is
-// none is refused by name, so it never runs as a command without arguments.
-func decodeSubcommand(config map[string]any) (params.PipelineSubcommand, error) {
-	var cmd params.PipelineSubcommand
-	raw, err := json.Marshal(config)
-	if err != nil {
-		return cmd, fmt.Errorf("pipeline: marshal the arguments: %w", err)
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&cmd); err != nil {
-		return cmd, fmt.Errorf("pipeline: %s is no #PipelineSubcommand: %w", raw, err)
-	}
-	if cmd.Args == nil {
-		return cmd, fmt.Errorf("pipeline: %s is no #PipelineSubcommand: it has no args", raw)
-	}
-	return cmd, nil
-}
-
-// runStreamed runs the command with its stdout and stderr relayed into the run stream and sends
-// the exit status as the last frame. A command that returns an error reports it on stderr.
-func runStreamed(stream pb.Charly_RunServer, callID string, run func() (int, error)) error {
-	outR, outW, err := os.Pipe()
-	if err != nil {
-		return fmt.Errorf("pipeline: stdout pipe: %w", err)
-	}
-	errR, errW, err := os.Pipe()
-	if err != nil {
-		_ = outR.Close()
-		_ = outW.Close()
-		return fmt.Errorf("pipeline: stderr pipe: %w", err)
-	}
-	oldOut, oldErr := os.Stdout, os.Stderr
-	os.Stdout, os.Stderr = outW, errW
-	// A gRPC stream's Send is not safe across goroutines, so every chunk the two relays and the
-	// error path send goes through one lock.
-	var sendMu sync.Mutex
-	send := func(name string, data []byte) {
-		sendMu.Lock()
-		defer sendMu.Unlock()
-		sendChunk(stream, callID, name, data)
-	}
-	var wg sync.WaitGroup
-	relay := func(name string, r *os.File) {
-		defer wg.Done()
-		buf := make([]byte, 32*1024)
-		for {
-			n, rerr := r.Read(buf)
-			if n > 0 {
-				send(name, buf[:n])
-			}
-			if rerr != nil {
-				return
-			}
-		}
-	}
-	wg.Add(2)
-	go relay("stdout", outR)
-	go relay("stderr", errR)
-
-	code, runErr := run()
-	os.Stdout, os.Stderr = oldOut, oldErr
-	_ = outW.Close()
-	_ = errW.Close()
-	wg.Wait()
-	_ = outR.Close()
-	_ = errR.Close()
-
-	if runErr != nil {
-		var ee *sdk.ExitCodeError
-		switch {
-		case errors.As(runErr, &ee) && ee.Code != 0:
-			code = ee.Code
-		case code == 0:
-			code = 1
-		}
-		send("stderr", []byte(runErr.Error()+"\n"))
-	}
-	arm, err := json.Marshal(map[string]any{"exit": map[string]any{"exit_status": code}})
-	if err != nil {
-		return fmt.Errorf("pipeline: encode exit frame: %w", err)
-	}
-	return stream.Send(&pb.TerminalFrame{StreamJson: arm, CallId: callID})
-}
-
-func sendChunk(stream pb.Charly_RunServer, callID, name string, data []byte) {
-	arm, err := json.Marshal(map[string]any{"chunk": map[string]any{
-		"stream": name,
-		"data":   base64.StdEncoding.EncodeToString(data),
-	}})
-	if err != nil {
-		return
-	}
-	_ = stream.Send(&pb.TerminalFrame{StreamJson: arm, CallId: callID})
-}
-
-// CLIMain is the direct command-mode entry (charly fork/execs the binary with the tokens after
-// `charly pipeline`). A pipeline is read through the host's project row, so without a host the
-// command refuses by name rather than reading project files itself.
-func CLIMain(args []string) int {
-	ctx := context.Background()
-	ex, err := sdk.ExecutorForInvoke(ctx, "")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "pipeline: host executor: %v\n", err)
-		return 1
-	}
-	code, runErr := runCLI(ctx, args, ex)
-	if runErr != nil {
-		fmt.Fprintln(os.Stderr, "pipeline: "+runErr.Error())
-		if code == 0 {
-			code = 1
-		}
-	}
-	return code
 }

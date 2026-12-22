@@ -7,4 +7,4 @@ import (
 	"github.com/opencharly/sdk"
 )
 
-func main() { sdk.Main(pluginpipeline.NewServer(), pluginpipeline.CLIMain) }
+func main() { sdk.Serve(pluginpipeline.NewServer()) }

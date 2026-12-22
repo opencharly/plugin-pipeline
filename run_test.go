@@ -4,10 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"io"
-	"os"
 	"strings"
 	"testing"
 
@@ -18,11 +15,12 @@ import (
 
 type fakeRunStream struct {
 	grpc.ServerStream
+	ctx    context.Context
 	frames []*pb.TerminalFrame
 	sent   []*pb.TerminalFrame
 }
 
-func (f *fakeRunStream) Context() context.Context { return context.Background() }
+func (f *fakeRunStream) Context() context.Context { return f.ctx }
 func (f *fakeRunStream) Send(frame *pb.TerminalFrame) error {
 	f.sent = append(f.sent, frame)
 	return nil
@@ -72,48 +70,9 @@ func decodeSent(t *testing.T, sent []*pb.TerminalFrame) (stdout, stderr string, 
 	return out.String(), errb.String(), exit
 }
 
-// TestRunStreamedRelaysOutputAndExit drives the real streaming path: a command's stdout and stderr
-// become #Stream chunks and its exit status the last frame.
-func TestRunStreamedRelaysOutputAndExit(t *testing.T) {
-	stream := &fakeRunStream{}
-	err := runStreamed(stream, "call", func() (int, error) {
-		_, _ = fmt.Fprint(os.Stdout, "to stdout\n")
-		_, _ = fmt.Fprint(os.Stderr, "to stderr\n")
-		return 0, nil
-	})
-	if err != nil {
-		t.Fatalf("runStreamed: %v", err)
-	}
-	stdout, stderr, exit := decodeSent(t, stream.sent)
-	if stdout != "to stdout\n" || stderr != "to stderr\n" || exit != 0 {
-		t.Fatalf("got stdout=%q stderr=%q exit=%d", stdout, stderr, exit)
-	}
-}
-
-// TestRunStreamedReportsAFailureAsExitStatus: a command's error is written on stderr and never
-// turns into a zero exit.
-func TestRunStreamedReportsAFailureAsExitStatus(t *testing.T) {
-	stream := &fakeRunStream{}
-	if err := runStreamed(stream, "call", func() (int, error) { return 0, errors.New("boom") }); err != nil {
-		t.Fatalf("runStreamed: %v", err)
-	}
-	_, stderr, exit := decodeSent(t, stream.sent)
-	if exit != 1 || !strings.Contains(stderr, "boom") {
-		t.Fatalf("exit=%d stderr=%q, want exit 1 carrying the error", exit, stderr)
-	}
-
-	stream = &fakeRunStream{}
-	err := runStreamed(stream, "call", func() (int, error) { return 0, &sdk.ExitCodeError{Code: 7, Err: errors.New("seven")} })
-	if err != nil {
-		t.Fatalf("runStreamed: %v", err)
-	}
-	if _, _, exit := decodeSent(t, stream.sent); exit != 7 {
-		t.Fatalf("exit = %d, want the command's own 7", exit)
-	}
-}
-
-// runWith sends one first frame whose #RunInput carries config, with no host to answer.
-func runWith(t *testing.T, config map[string]any) error {
+// runWith sends one first frame whose #RunInput carries config, and returns the frames the command
+// sent. The host is the one ctx holds, if any.
+func runWith(ctx context.Context, t *testing.T, config map[string]any) ([]*pb.TerminalFrame, error) {
 	t.Helper()
 	t.Setenv("CHARLY_HOST_SOCKET", "")
 	id := strings.Repeat("a", 32)
@@ -130,22 +89,41 @@ func runWith(t *testing.T, config map[string]any) error {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return (server{}).Run(&fakeRunStream{frames: []*pb.TerminalFrame{{HeaderJson: header, CallId: id, InputJson: input}}})
+	stream := &fakeRunStream{ctx: ctx, frames: []*pb.TerminalFrame{{HeaderJson: header, CallId: id, InputJson: input}}}
+	err = (server{}).Run(stream)
+	return stream.sent, err
 }
 
-// TestRunRefusesWithoutAHost: the run row reads the pipeline through the host, so with no host
-// socket it fails by name rather than starting a run it cannot resolve.
-func TestRunRefusesWithoutAHost(t *testing.T) {
-	err := runWith(t, map[string]any{"args": []string{"run", "nightly"}})
-	if err == nil || !strings.Contains(err.Error(), "host executor") {
-		t.Fatalf("Run = %v, want an error naming the host executor", err)
+// TestRunFailsWithoutAHost: the command reads the pipeline through the host, so with no host it exits 1
+// and names the host, rather than starting a run it cannot resolve.
+func TestRunFailsWithoutAHost(t *testing.T) {
+	sent, err := runWith(t.Context(), t, map[string]any{"args": []string{"run", "nightly"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stdout, stderr, exit := decodeSent(t, sent); exit != 1 || stdout != "" || !strings.Contains(stderr, "host executor") {
+		t.Fatalf("exit=%d stdout=%q stderr=%q, want exit 1 naming the host executor", exit, stdout, stderr)
 	}
 }
 
-// TestRunRefusesArgumentsTheSchemaRefuses: `config` is a #PipelineSubcommand. A value that is none
-// is refused before the host is asked, never read as a command without arguments; and the schema the
-// plugin ships gives the same verdict on each value.
-func TestRunRefusesArgumentsTheSchemaRefuses(t *testing.T) {
+// TestRunAnswersAUsageErrorWithItsExitStatus: a command line without a command, which core may send as
+// null, exits 2 and says what is missing.
+func TestRunAnswersAUsageErrorWithItsExitStatus(t *testing.T) {
+	host := sdk.ContextWithExecutor(t.Context(), &sdk.Executor{})
+	for _, args := range []any{nil, []string{}} {
+		sent, err := runWith(host, t, map[string]any{"args": args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, stderr, exit := decodeSent(t, sent); exit != 2 || !strings.Contains(stderr, "need run|resume|schedule") {
+			t.Errorf("args %v: exit=%d stderr=%q, want exit 2 naming the commands", args, exit, stderr)
+		}
+	}
+}
+
+// TestRunTakesTheArgumentsTheSchemaDefines: `config` is a #PipelineSubcommand, and the command runs for a
+// value exactly when the schema the plugin ships accepts it.
+func TestRunTakesTheArgumentsTheSchemaDefines(t *testing.T) {
 	unit := servedUnit(t)
 	for name, c := range map[string]struct {
 		config map[string]any
@@ -154,8 +132,6 @@ func TestRunRefusesArgumentsTheSchemaRefuses(t *testing.T) {
 		"arguments":       {map[string]any{"args": []string{"run", "nightly"}}, true},
 		"no argument":     {map[string]any{"args": []string{}}, true},
 		"args is no list": {map[string]any{"args": "run nightly"}, false},
-		"args is absent":  {map[string]any{}, false},
-		"args is null":    {map[string]any{"args": nil}, false},
 		"another field":   {map[string]any{"args": []string{"run"}, "flag": true}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -166,9 +142,8 @@ func TestRunRefusesArgumentsTheSchemaRefuses(t *testing.T) {
 			if verdict := pipelineValueUnify(t, unit, "#PipelineSubcommand", string(raw)); (verdict == nil) != c.valid {
 				t.Errorf("the schema says %v of %s, want valid=%v", verdict, raw, c.valid)
 			}
-			err = runWith(t, c.config)
-			if refused := err != nil && strings.Contains(err.Error(), "#PipelineSubcommand"); refused == c.valid {
-				t.Errorf("Run = %v for %s, want refused=%v", err, raw, !c.valid)
+			if _, err := runWith(t.Context(), t, c.config); (err == nil) != c.valid {
+				t.Errorf("Run = %v for %s, want valid=%v", err, raw, c.valid)
 			}
 		})
 	}
