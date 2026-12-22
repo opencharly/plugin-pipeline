@@ -1,18 +1,14 @@
 // pipeline.cue — the plugin's own schema (SDD single source): the `kind: pipeline` node body.
 //
-// A pipeline is the one workflow kind (D-FLOW-1): a named set of stages run in the
-// host venue, ordered by `after:`. The stage vocabulary — the arms, `after:`, `when:`, `retry:`,
-// `lane:`, `concurrency:` and the ask's answer channel — is the contract's (`schema.#Stage`), so
-// this file declares only what the contract does not: the node body itself and its schedule.
+// A pipeline is the one workflow kind (D-FLOW-1): a named set of stages run in the host venue,
+// ordered by `after:`. A stage's own shape is in stage.cue.
 //
 // `#Pipeline` is the `pipeline:` node's body: core composes it into the node table from this module
 // (D-PAT-2) and validates every authored `pipeline:` node against it at load.
 //
-// "Exactly one arm" is not a CUE rule: the contract's arms are optional payload fields, so the
-// exclusivity is validated by the kind's `validate` row (workflowkit's one arm dispatcher).
-//
 // The contract module is served from the spec Go module the binary links, so the import below
 // resolves offline on both the serve side and the host side.
+package schema
 
 import "github.com/opencharly/spec/schema"
 
@@ -33,11 +29,11 @@ import "github.com/opencharly/spec/schema"
 // (D-SCH-9). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
 // one order is the graph `after:` declares, and a cycle is a load error naming the stages in it.
 #Pipeline: {
-	description!: string & !=""
+	description!: schema.#Text
 	need?:        schema.#Need
 	use?:         schema.#Use
 	input_file?:  schema.#TextSet
 	output_file?: schema.#TextSet
 	schedule?:    #Schedule
-	stage!:       {[string]: schema.#Stage}
+	stage!:       {[schema.#Name]: #Stage}
 }

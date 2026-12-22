@@ -23,7 +23,7 @@ type Schedule struct {
 // (D-SCH-9). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
 // one order is the graph `after:` declares, and a cycle is a load error naming the stages in it.
 type Pipeline struct {
-	Description string `yaml:"description,omitempty" json:"description"`
+	Description spec.Text `yaml:"description,omitempty" json:"description"`
 
 	Need spec.Need `yaml:"need,omitempty" json:"need,omitempty"`
 
@@ -35,5 +35,39 @@ type Pipeline struct {
 
 	Schedule Schedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
 
-	Stage map[string]spec.Stage `yaml:"stage,omitempty" json:"stage"`
+	Stage map[string]Stage `yaml:"stage,omitempty" json:"stage"`
+}
+
+type StageFields struct {
+	After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+	When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+	Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+	Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+	On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+	Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+	Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+}
+
+// #Lane — run once per item of the list a parameter holds.
+type Lane struct {
+	Over spec.Name `yaml:"over,omitempty" json:"over"`
+}
+
+// #StageAsk — an ask carries its answer channel, so a question with no channel is not an ask.
+type StageAsk struct {
+	Prompt spec.Text `yaml:"prompt,omitempty" json:"prompt"`
+
+	Answer Answer `yaml:"answer,omitempty" json:"answer"`
+}
+
+type Answer struct {
+	Expect spec.Matcher `yaml:"expect,omitempty" json:"expect,omitempty"`
+
+	Unanswered string `yaml:"unanswered,omitempty" json:"unanswered"`
 }

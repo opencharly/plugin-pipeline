@@ -1,85 +1,16 @@
 package workflowkit
 
-// stage.go — the STAGE model of an authored `pipeline:` body.
-//
-// The authored surface is the contract's stage vocabulary (`spec/schema/stage.cue`,
-// DESIGN.md D-FLOW-1/2/3). This file owns the three questions the SCHEMA cannot
-// answer, because the contract records why each is not a CUE rule:
-//
-//  1. WHICH ARM a stage set. The contract's arms are four optional payload fields
-//     (the arm spread and `or()` both fail that module's composition), so "exactly
-//     one" is a validation rule — stageArm below is its ONE implementation.
-//  2. THE ORDER the stages run in. `stage:` is a MAP, so declaration order does not
-//     survive decoding; the only order the document declares is the graph `after:`
-//     expresses. StageOrder orders it topologically (D-FLOW-1: "ordered by `after:`")
-//     and a cycle is a LOAD error naming the stages in it — never a silent document
-//     order.
-//  3. THE DEFAULTS the schema declares. The pipeline value is decoded from JSON into the
-//     generated Go structs (entity.go's decodeBody), which does NOT apply CUE defaults, so
-//     `on_error: "fail"` is applied HERE, once, rather than at each read site.
+// stage.go — the order a pipeline's stages run in. `stage:` is a map, so the one order a document
+// declares is the graph `after:` expresses (D-FLOW-1). StageOrder sorts it topologically, and a cycle
+// is an error naming the stages in it.
 
 import (
 	"fmt"
 	"sort"
 	"strings"
 
-	"github.com/opencharly/spec/spec"
+	"github.com/opencharly/plugin-pipeline/params"
 )
-
-// Stage arms.
-const (
-	armStep       = "step"
-	armPipeline   = "pipeline"
-	armDeployment = "deployment"
-	armCandy      = "candy"
-	armAsk        = "ask"
-)
-
-// stageArm reports which of the contract's five arms the stage set, and refuses a
-// stage that set none or more than one. It is the ONE arm-exclusivity rule: the
-// validator and the runner both call it, so the two cannot disagree about what a
-// well-formed stage is.
-func stageArm(s spec.Stage) (string, error) {
-	var set []string
-	if len(s.Step.Step) > 0 {
-		set = append(set, armStep)
-	}
-	if s.Pipeline.Pipeline != "" {
-		set = append(set, armPipeline)
-	}
-	if len(s.Deployment.Deployment) > 0 {
-		set = append(set, armDeployment)
-	}
-	if len(s.Candy) > 0 {
-		set = append(set, armCandy)
-	}
-	// `ask` carries no presence bit of its own: its prompt is REQUIRED, so a non-empty
-	// prompt IS the arm being set (the contract's own admission).
-	if s.Ask.Prompt != "" {
-		set = append(set, armAsk)
-	}
-	switch len(set) {
-	case 1:
-		return set[0], nil
-	case 0:
-		return "", fmt.Errorf("sets no arm: exactly one of %s is required", strings.Join(allArms(), ", "))
-	default:
-		return "", fmt.Errorf("sets %d arms (%s): exactly one of %s is allowed",
-			len(set), strings.Join(set, ", "), strings.Join(allArms(), ", "))
-	}
-}
-
-// allArms lists the arm words for a diagnostic, in the order the contract declares them.
-func allArms() []string { return []string{armStep, armPipeline, armDeployment, armCandy, armAsk} }
-
-// stageOnError is the failure policy a stage declares, with the schema's default
-// (`on_error: *"fail"`) applied.
-func stageOnError(s spec.Stage) string {
-	if s.On_error == "" {
-		return "fail"
-	}
-	return s.On_error
-}
 
 // StageOrder returns every stage name in the order the graph `after:` declares, so a
 // stage that declares `after: [x]` is emitted after x whatever order the document
@@ -93,7 +24,7 @@ func stageOnError(s spec.Stage) string {
 // linearised is a document defect, and a runner that silently picked one of the
 // cyclic orders would run the stages in an order nobody wrote (D-LAW-5, fail loud at
 // the source).
-func StageOrder(stages map[string]spec.Stage) ([]string, error) {
+func StageOrder(stages map[string]params.Stage) ([]string, error) {
 	if len(stages) == 0 {
 		return nil, nil
 	}
@@ -156,7 +87,7 @@ func StageOrder(stages map[string]spec.Stage) ([]string, error) {
 
 // findCycle walks the stages that still have a non-zero indegree and returns one
 // cycle's names, closed onto itself (`a -> b -> a`), so a reader can see the loop.
-func findCycle(stages map[string]spec.Stage, indegree map[string]int) []string {
+func findCycle(stages map[string]params.Stage, indegree map[string]int) []string {
 	// next[name] is the alphabetically first producer this stage still waits on — the
 	// walk therefore follows edges that are known to be inside the residual graph.
 	next := make(map[string]string, len(stages))

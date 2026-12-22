@@ -1,23 +1,19 @@
 package pluginpipeline
 
-// params_repro_test.go — the committed `params/cue_types_gen.go` IS the artifact of
-// the schema, and this is the gate that keeps it one.
-//
-// The repo's `ci.yml` used to reproduce it with `cue exp gengotypes` over a `cat` of
-// the schema file. That shape CANNOT judge this schema any more: the schema imports
-// `github.com/opencharly/spec/schema`, and the `cue` CLI resolves modules only
-// through an OCI registry — it has no way to reach the contract module the Go binary
-// already links. So the gate moves to the canonical pipeline itself,
-// `spec/schemaparams.Generate` (the SAME function `charly candy params` calls), which
-// composes the schema through `schemacompose` and generates in process. Two
-// properties, one test: the committed file is CURRENT, and a second run is
-// byte-identical.
+// params_repro_test.go — the Go types are the schema's: the generated file is current, and the one
+// hand-written type, params.Stage, has the arms of #StageAlt.
 
 import (
 	"bytes"
 	"os"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
+	"cuelang.org/go/cue"
+
+	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/spec/schemaparams"
 )
 
@@ -39,5 +35,30 @@ func TestGeneratedParamsAreCurrentAndReproducible(t *testing.T) {
 	}
 	if !bytes.Equal(first, second) {
 		t.Fatal("the schema→params pipeline is NOT reproducible: two runs of spec/schemaparams.Generate differ")
+	}
+}
+
+// TestStageHasTheArmsOfTheSchema: the generator renders the #Stage union as an untyped map, so its Go
+// type is written by hand. An arm of #StageAlt it lacks would be dropped when a pipeline is decoded.
+func TestStageHasTheArmsOfTheSchema(t *testing.T) {
+	arms, err := servedUnit(t).LookupPath(cue.ParsePath("#StageAlt")).Fields()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want, got []string
+	for arms.Next() {
+		want = append(want, arms.Selector().Unquoted())
+	}
+	stage := reflect.TypeFor[params.Stage]()
+	for i := range stage.NumField() {
+		if f := stage.Field(i); !f.Anonymous {
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			got = append(got, name)
+		}
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Fatalf("params.Stage has the arms %v, #StageAlt has %v", got, want)
 	}
 }

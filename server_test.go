@@ -13,8 +13,8 @@ import (
 )
 
 // goodBody is a pipeline body that passes the stage-graph rules.
-const goodBody = `{"description":"d","stage":{"build":{"step":{"step":[{"check":"build","command":"make"}]}},` +
-	`"verify":{"after":["build"],"step":{"step":[{"check":"verify","command":"make check"}]}}}}`
+const goodBody = `{"description":"d","stage":{"build":{"step":[{"check":"build","command":"make"}]},` +
+	`"verify":{"after":["build"],"step":[{"check":"verify","command":"make check"}]}}}`
 
 func nodeInput(t *testing.T, name, body string) []byte {
 	t.Helper()
@@ -68,13 +68,20 @@ func TestResolveReturnsTheBodyAndItsDigest(t *testing.T) {
 	if a.Digest == "" || a.Digest != b.Digest {
 		t.Fatalf("digest %q and %q must be equal and non-empty for one body", a.Digest, b.Digest)
 	}
-	other := resolve(`{"description":"other","stage":{"x":{"step":{"step":[{"check":"x","command":"true"}]}}}}`)
+	other := resolve(`{"description":"other","stage":{"x":{"step":[{"check":"x","command":"true"}]}}}`)
 	if other.Digest == a.Digest {
 		t.Fatal("two different bodies produced one digest")
 	}
-	raw, _ := json.Marshal(a.Value)
-	if !strings.Contains(string(raw), `"verify"`) {
-		t.Fatalf("the resolved value lost a stage: %s", raw)
+	raw, err := json.Marshal(a.Value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want any
+	if json.Unmarshal(raw, &got) != nil || json.Unmarshal([]byte(goodBody), &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("the resolved value is not the body: %s", raw)
+	}
+	if err := pipelineValueUnify(t, servedUnit(t), "#Pipeline", string(raw)); err != nil {
+		t.Fatalf("the schema refuses the resolved value: %v", err)
 	}
 }
 
@@ -99,10 +106,9 @@ func TestValidateReportsEveryStageGraphRule(t *testing.T) {
 		t.Fatalf("a valid pipeline drew diagnostics: %v", d)
 	}
 	for name, tc := range map[string]struct{ body, want string }{
-		"an after naming no stage": {`{"description":"d","stage":{"a":{"after":["ghost"],"step":{"step":[{"check":"a","command":"true"}]}}}}`, `"ghost"`},
-		"a cycle":                  {`{"description":"d","stage":{"a":{"after":["b"],"step":{"step":[{"check":"a","command":"true"}]}},"b":{"after":["a"],"step":{"step":[{"check":"b","command":"true"}]}}}}`, "cycle"},
-		"no arm":                   {`{"description":"d","stage":{"a":{}}}`, "sets no arm"},
-		"two arms":                 {`{"description":"d","stage":{"a":{"step":{"step":[{"check":"a","command":"true"}]},"pipeline":{"pipeline":"other"}}}}`, "arms"},
+		"an after naming no stage": {`{"description":"d","stage":{"a":{"after":["ghost"],"step":[{"check":"a","command":"true"}]}}}`, `"ghost"`},
+		"a cycle":                  {`{"description":"d","stage":{"a":{"after":["b"],"step":[{"check":"a","command":"true"}]},"b":{"after":["a"],"step":[{"check":"b","command":"true"}]}}}`, "cycle"},
+		"a lane over no parameter": {`{"description":"d","stage":{"a":{"lane":{"over":"beds"},"step":[{"check":"a","command":"true"}]}}}`, `"beds"`},
 	} {
 		d := validate(tc.body)
 		if len(d) == 0 || !strings.Contains(d[0].Message, tc.want) {

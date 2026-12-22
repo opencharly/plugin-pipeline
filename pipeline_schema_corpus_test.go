@@ -1,25 +1,8 @@
 package pluginpipeline
 
-// pipeline_schema_corpus_test.go — the closedness corpus for the `kind: pipeline`
-// AUTHORED body, which is THIS repo's own CUE (`schema/pipeline.cue`'s `#Pipeline` /
-// `#Schedule`) plus the CONTRACT's stage vocabulary it imports
-// (`spec/schema/stage.cue`: `#Stage` / `#StageAlt` / `#StageAsk` / `#Retry` / `#Lane`).
-//
-// The authored body is `stage:` (a MAP of stages) and the stage's fields are the contract's, so the
-// corpus covers the four arms, every scheduling field, and the closedness that a typo must keep
-// failing.
-//
-// WHY IT IS A CLOSEDNESS CORPUS AND NOT A DECODE ROUND-TRIP (R2): the closure lives ONLY
-// in CUE. `cue exp gengotypes` renders every one of these fields as a plain Go `string` /
-// `[]Step`, so a Go-level round-trip cannot tell a closed body from an open one — a test
-// that only decodes VALID documents passes identically with the closedness reverted and
-// therefore proves nothing. Every reject case below unifies a CONCRETE value into the def
-// and demands the same judgement the host's value gate makes on an authored charly.yml,
-// so it FAILS the moment a field is reopened or a retired alias is re-accepted.
-//
-// The schema is composed the way THIS plugin serves it — `schemacompose.ServedSchema` over
-// the embedded `schema/` (the same call `schema_test.go` makes) — so the corpus exercises
-// the shipped unit, never a hand-written excerpt of it.
+// pipeline_schema_corpus_test.go — what the `pipeline:` body admits and refuses. The closure lives
+// only in CUE: the generated Go types cannot tell a closed body from an open one, so every case
+// unifies a concrete value into the definition, composed the way core composes it (servedUnit).
 
 import (
 	"testing"
@@ -40,12 +23,11 @@ func pipelineValueUnify(t *testing.T, schema cue.Value, defName, value string) e
 	if err := val.Err(); err != nil {
 		t.Fatalf("compile value: %v", err)
 	}
-	return def.Unify(val).Validate(cue.Concrete(false), cue.Final())
+	return def.Unify(val).Validate(cue.Concrete(true), cue.Final())
 }
 
-// TestPipelineClosedness is the authored `kind: pipeline` body's closedness corpus:
-// the four arms and every scheduling field are ADMITTED, and every shape the contract or
-// this repo's body closes is REFUSED.
+// TestPipelineClosedness: the five arms and every stage field are admitted, and what #Pipeline and
+// #Stage close is refused.
 func TestPipelineClosedness(t *testing.T) {
 	schema := servedUnit(t)
 	def := schema.LookupPath(cue.ParsePath("#Pipeline"))
@@ -58,20 +40,25 @@ func TestPipelineClosedness(t *testing.T) {
 		value  string
 		reject bool
 	}{
-		// --- admitted: the four arms ---
+		// --- admitted: the five arms ---
 		{
 			"a step arm",
-			`{description: "d", stage: {build: {step: {step: [{check: "build it", command: "make"}]}}}}`,
+			`{description: "d", stage: {build: {step: [{check: "build it", command: "make"}]}}}`,
 			false,
 		},
 		{
 			"a pipeline arm",
-			`{description: "d", stage: {verify: {pipeline: {pipeline: "verify"}}}}`,
+			`{description: "d", stage: {verify: {pipeline: "verify"}}}`,
 			false,
 		},
 		{
 			"a deployment arm",
-			`{description: "d", stage: {bed: {deployment: {deployment: ["hello-pod"]}}}}`,
+			`{description: "d", stage: {bed: {deployment: ["hello-pod"]}}}`,
+			false,
+		},
+		{
+			"a candy arm",
+			`{description: "d", stage: {tests: {candy: ["shell-search", "web-server"], concurrency: 2}}}`,
 			false,
 		},
 		{
@@ -79,15 +66,15 @@ func TestPipelineClosedness(t *testing.T) {
 			`{description: "d", stage: {confirm: {ask: {prompt: "publish?", answer: {expect: {equals: "yes"}}}}}}`,
 			false,
 		},
-		// --- admitted: the scheduling fields, in the contract's spelling ---
+		// --- admitted: the fields every stage has ---
 		{
 			"every scheduling field",
 			`{description: "d", use: {parameter: {beds: {description: "x"}}},
 			  stage: {gate: {
 				after: ["build"], when: {publish: {equals: "yes"}},
 				timeout: "30m", retry: {attempt: 3, interval: "5s"},
-				on_error: "continue", lane: {over: "beds"}, concurrency: 2,
-				step: {step: [{check: "check", command: "charly check run $LANE_ITEM"}]},
+				on_error: "skip", lane: {over: "beds"}, concurrency: 2,
+				step: [{check: "check", command: "charly check run $LANE_ITEM"}],
 			  }}}`,
 			false,
 		},
@@ -96,18 +83,44 @@ func TestPipelineClosedness(t *testing.T) {
 			`{description: "d", stage: {}}`,
 			false,
 		},
-		{
-			"two arms is a Go rule too, so CUE must NOT reject it here",
-			`{description: "d", stage: {s: {step: {step: [{check: "x", command: "true"}]}, pipeline: {pipeline: "other"}}}}`,
-			false,
-		},
 
 		// --- refused: what the closure is for ---
+		{
+			"two arms rejected",
+			`{description: "d", stage: {s: {step: [{check: "x", command: "true"}], pipeline: "other"}}}`,
+			true,
+		},
+		{"no arm rejected", `{description: "d", stage: {s: {timeout: "1m"}}}`, true},
+		{
+			"a stage name outside #Name rejected",
+			`{description: "d", stage: {"Not A Name": {step: [{check: "x", command: "true"}]}}}`,
+			true,
+		},
+		{
+			"an after naming one stage twice rejected",
+			`{description: "d", stage: {s: {after: ["a", "a"], step: [{check: "x", command: "true"}]}}}`,
+			true,
+		},
+		{
+			"a candy named twice rejected",
+			`{description: "d", stage: {s: {candy: ["a", "a"]}}}`,
+			true,
+		},
+		{
+			"a concurrency of zero rejected",
+			`{description: "d", stage: {s: {concurrency: 0, step: [{check: "x", command: "true"}]}}}`,
+			true,
+		},
+		{
+			"the nested arm of the earlier contract rejected",
+			`{description: "d", stage: {s: {step: {step: [{check: "x", command: "true"}]}}}}`,
+			true,
+		},
 		{"no stage at all rejected", `{description: "d"}`, true},
-		{"no description rejected", `{stage: {s: {step: {step: [{check: "x", command: "true"}]}}}}`, true},
+		{"no description rejected", `{stage: {s: {step: [{check: "x", command: "true"}]}}}`, true},
 		{
 			"an unknown stage field rejected",
-			`{description: "d", stage: {s: {step: {step: [{check: "x", command: "true"}]}, bogus: 1}}}`,
+			`{description: "d", stage: {s: {step: [{check: "x", command: "true"}], bogus: 1}}}`,
 			true,
 		},
 		{
@@ -117,32 +130,32 @@ func TestPipelineClosedness(t *testing.T) {
 		},
 		{
 			"the retired per-step `id:` rejected",
-			`{description: "d", stage: {s: {id: "s1", step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {id: "s1", step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
 			"the retired expression `when:` rejected",
-			`{description: "d", stage: {s: {when: "$x.y == 1", step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {when: "$x.y == 1", step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
 			"an unknown on_error word rejected",
-			`{description: "d", stage: {s: {on_error: "explode", step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {on_error: "explode", step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
 			"an unknown retry field rejected",
-			`{description: "d", stage: {s: {retry: {max: 3}, step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {retry: {max: 3}, step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
 			"a timeout without a unit rejected",
-			`{description: "d", stage: {s: {timeout: "30", step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {timeout: "30", step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
 			"a lane without its parameter rejected",
-			`{description: "d", stage: {s: {lane: {}, step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", stage: {s: {lane: {}, step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 		{
@@ -157,7 +170,7 @@ func TestPipelineClosedness(t *testing.T) {
 		},
 		{
 			"an unknown body field rejected",
-			`{description: "d", concurrency: {lanes: 2}, stage: {s: {step: {step: [{check: "x", command: "true"}]}}}}`,
+			`{description: "d", concurrency: {lanes: 2}, stage: {s: {step: [{check: "x", command: "true"}]}}}`,
 			true,
 		},
 	} {
@@ -168,7 +181,7 @@ func TestPipelineClosedness(t *testing.T) {
 			if err := val.Err(); err != nil {
 				t.Fatalf("compile value: %v", err)
 			}
-			got := def.Unify(val).Validate(cue.Concrete(false), cue.Final())
+			got := def.Unify(val).Validate(cue.Concrete(true), cue.Final())
 
 			if tc.reject && got == nil {
 				t.Errorf("ACCEPTED a value the schema must reject:\n%s", tc.value)
@@ -186,7 +199,7 @@ func TestPipelineClosedness(t *testing.T) {
 // rather than silently dropped.
 func TestPipelineBodyFieldsAreDesigns(t *testing.T) {
 	schema := servedUnit(t)
-	stage := `stage: {s: {step: {step: [{check: "x", command: "true"}]}}}`
+	stage := `stage: {s: {step: [{check: "x", command: "true"}]}}`
 
 	for _, tc := range []struct {
 		name   string
@@ -195,7 +208,7 @@ func TestPipelineBodyFieldsAreDesigns(t *testing.T) {
 		reject bool
 	}{
 		{"need and use parameters", "#Pipeline", `{description: "d", need: {parameter: {tag: {description: "the release"}}}, use: {parameter: {bed: {default: "web"}}}, ` + stage + `}`, false},
-		{"a lane over a declared parameter, as the skill writes it", "#Pipeline", `{description: "Check each bed.", use: {parameter: {beds: {description: "The beds to check, one per line.", default: "web-pod"}}}, stage: {check: {lane: {over: "beds"}, step: {step: [{check: "the bed passes", command: "charly check live \"$LANE_ITEM\""}]}}}}`, false},
+		{"a lane over a declared parameter, as the skill writes it", "#Pipeline", `{description: "Check each bed.", use: {parameter: {beds: {description: "The beds to check, one per line.", default: "web-pod"}}}, stage: {check: {lane: {over: "beds"}, step: [{check: "the bed passes", command: "charly check live \"$LANE_ITEM\""}]}}}`, false},
 		{"input and output files", "#Pipeline", `{description: "d", input_file: ["a.yml"], output_file: ["b.yml"], ` + stage + `}`, false},
 		{"a declared schedule", "#Pipeline", `{description: "d", schedule: {cron: "0 3 * * *"}, ` + stage + `}`, false},
 		{"a schedule without its cron", "#Schedule", `{}`, true},

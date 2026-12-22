@@ -1,47 +1,27 @@
 package workflowkit
 
-// validate.go — the stage-graph validator. It is the one gate every reader of a pipeline runs: the
-// authored `pipeline:` body must be well-formed and self-consistent, so a run never fails halfway
-// through.
+// validate.go — the rules of a stage graph that need the whole pipeline, which the schema cannot
+// express. What one stage may be — exactly one arm, its name, fields, words and durations, and no
+// name twice under `after:` — is #Stage's (schema/stage.cue), and every body has passed it.
 //
-// WHAT IT JUDGES:
+//   - a pipeline declares at least one stage;
+//   - every `after:` names another stage of this pipeline: an ordering edge to nothing would run a
+//     consumer before its producer;
+//   - a `lane:` iterates a parameter the pipeline declares under `need:` or `use:` (D-FLOW-1);
+//   - the graph has no cycle (StageOrder).
 //
-//   - every stage sets EXACTLY ONE arm (stageArm — the contract's optional payload fields, and
-//     "exactly one" is a Go rule there, so this file is its one implementation);
-//   - every `after:` names a stage of THIS pipeline, and never the stage itself — an ordering
-//     edge to nothing is a document defect, and silently dropping it would run a consumer before
-//     its producer;
-//   - a `lane:` iterates a parameter the pipeline DECLARES under `need:` or `use:` (D-FLOW-1:
-//     "once per item of the list a parameter holds"), so a lane over an undeclared word can never
-//     resolve;
-//   - every duration a stage authors parses, so a bad duration fails here and not at 03:00 when
-//     the cron fires;
-//   - the graph has no cycle (StageOrder — a cycle is a load error naming the stages in it).
-//
-// It returns a JOINED error naming every problem, never just the first, so an author fixes one
-// round.
+// It returns a joined error naming every problem, so an author fixes one round.
 
 import (
 	"errors"
 	"fmt"
-	"regexp"
 	"sort"
-	"strings"
-	"time"
 
 	"github.com/opencharly/plugin-pipeline/params"
 )
 
-// stageNameRe is the contract's #EntityRef grammar, which #StageName and #StageRef both
-// are. A stage name outside it cannot be an `after:` target (the contract's own admission)
-// and cannot name a generated charly entity.
-var stageNameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-
-// onErrorWords is the contract's closed failure-policy vocabulary (#StageAlt.on_error).
-var onErrorWords = map[string]bool{"fail": true, "continue": true}
-
-// ValidatePipeline validates ONE authored pipeline: its stages, their arms, their ordering
-// edges, their lanes and their durations, plus the graph itself (no cycle).
+// ValidatePipeline validates one authored pipeline: its ordering edges, its lanes, and the graph
+// itself (no cycle).
 func ValidatePipeline(p *params.Pipeline) error {
 	if p == nil {
 		return errors.New("pipeline is nil")
@@ -54,15 +34,6 @@ func ValidatePipeline(p *params.Pipeline) error {
 	for _, name := range StageNames(p) {
 		st := p.Stage[name]
 		where := fmt.Sprintf("stage %q", name)
-		if !stageNameRe.MatchString(name) {
-			errs = append(errs, fmt.Errorf("%s: a stage name is an #EntityRef (lowercase words joined by single hyphens)", where))
-		}
-		if _, aerr := stageArm(st); aerr != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", where, aerr))
-		}
-
-		// --- ordering edges ---
-		seenAfter := map[string]bool{}
 		for _, ref := range st.After {
 			producer := string(ref)
 			if producer == name {
@@ -71,39 +42,13 @@ func ValidatePipeline(p *params.Pipeline) error {
 			}
 			if _, ok := p.Stage[producer]; !ok {
 				errs = append(errs, fmt.Errorf("%s: after: %q names no stage of this pipeline", where, producer))
-				continue
 			}
-			if seenAfter[producer] {
-				errs = append(errs, fmt.Errorf("%s: after: %q is listed twice", where, producer))
-			}
-			seenAfter[producer] = true
 		}
 
-		// --- lane over a declared parameter ---
 		if over := string(st.Lane.Over); over != "" {
 			if !declaresParameter(p, over) {
 				errs = append(errs, fmt.Errorf("%s: lane: over %q names no parameter — declare it under `need: {parameter: …}` or `use: {parameter: …}`", where, over))
 			}
-		}
-
-		// --- durations and the small closed sets ---
-		for _, d := range []struct{ field, value string }{
-			{"timeout", st.Timeout},
-			{"retry.interval", st.Retry.Interval},
-			{"retry.until", st.Retry.Until},
-		} {
-			if d.value == "" {
-				continue
-			}
-			if _, derr := time.ParseDuration(d.value); derr != nil {
-				errs = append(errs, fmt.Errorf("%s: %s: %q is not a duration: %w", where, d.field, d.value, derr))
-			}
-		}
-		if oe := stageOnError(st); !onErrorWords[oe] {
-			errs = append(errs, fmt.Errorf("%s: on_error: %q is not one of fail, continue", where, oe))
-		}
-		if st.Concurrency < 0 {
-			errs = append(errs, fmt.Errorf("%s: concurrency: %d must be at least 1", where, st.Concurrency))
 		}
 	}
 
@@ -137,19 +82,4 @@ func StageNames(p *params.Pipeline) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// StageSummary renders "N stages: a, b, c" for a CLI line, so the callers that print a
-// pipeline's size agree on both the count and the words.
-func StageSummary(p *params.Pipeline) string {
-	names := StageNames(p)
-	return fmt.Sprintf("%d stage%s: %s", len(names), plural(len(names)), strings.Join(names, ", "))
-}
-
-// plural is the one s the summary needs.
-func plural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
 }

@@ -18,9 +18,10 @@ Before you author a `pipeline:` node, change its stage rules, or touch `charly p
 ## Rules that never bend
 
 1. **A stage does exactly one thing**: runs steps, runs another pipeline, realizes deployments
-   and runs their checks, checks candies, or asks the keeper. The kind's `validate` row refuses a
-   stage that sets none or more than one, an `after:` that names no stage or itself, a cycle (it
-   names the stages in it), and a `lane:` over a parameter the pipeline does not declare.
+   and runs their checks, checks candies, or asks the keeper. The schema refuses a stage that
+   sets none or more than one. The kind's `validate` method refuses an `after:` that names no
+   stage or itself, a cycle (it names the stages in it), and a `lane:` over a parameter the
+   pipeline does not declare.
 2. **There is one runner.** `charly pipeline run <name>` runs a pipeline and is what a declared
    `schedule: {cron}` fires; no second engine exists.
 3. **A run that reaches an `ask:` waits in `paused`**; `charly pipeline resume <name> --approve
@@ -40,9 +41,8 @@ Before you author a `pipeline:` node, change its stage rules, or touch `charly p
                check:
                    lane: {over: beds}
                    step:
-                       step:
-                           - check: the bed passes
-                             command: charly check live "$LANE_ITEM"
+                       - check: the bed passes
+                         command: charly check live "$LANE_ITEM"
    ```
 
 ## The procedure

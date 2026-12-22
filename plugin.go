@@ -36,35 +36,23 @@ type server struct{ *sdk.Meta }
 // NewServer is the plugin's CharlyServer: the one constructor cmd/serve passes to sdk.Main.
 func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
-// Resolve answers the `resolve` row for kind:pipeline: the node's resolved value — the body as the
-// pipeline schema carries it, so a key the schema does not know cannot survive — and the sha256
-// digest of exactly the bytes that travel in the reply.
+// Resolve answers the `resolve` method of kind:pipeline: the node's resolved value and the digest of
+// exactly the bytes that travel. The value is the body as core sends it, validated against #Pipeline
+// with its defaults applied (D-DEF-3), so nothing is added to it or dropped from it.
 func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput, error) {
 	node, err := decodeNode(in.GetResolve())
 	if err != nil {
 		return nil, err
 	}
-	p, err := decodeBody(string(node.Identity), node.Body)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := json.Marshal(p)
+	value, err := json.Marshal(node.Body)
 	if err != nil {
 		return nil, fmt.Errorf("pipeline kind: marshal resolved value: %w", err)
 	}
-	var carried spec.Opaque
-	if err := json.Unmarshal(raw, &carried); err != nil {
-		return nil, fmt.Errorf("pipeline kind: decode resolved value: %w", err)
-	}
-	valueBytes, err := json.Marshal(carried)
-	if err != nil {
-		return nil, fmt.Errorf("pipeline kind: marshal resolved value: %w", err)
-	}
-	digest, err := storekit.DigestOf(valueBytes)
+	digest, err := storekit.DigestOf(value)
 	if err != nil {
 		return nil, fmt.Errorf("pipeline kind: digest resolved value: %w", err)
 	}
-	out, err := json.Marshal(spec.ResolveOutput{Value: carried, Digest: spec.Digest(digest)})
+	out, err := json.Marshal(spec.ResolveOutput{Value: node.Body, Digest: spec.Digest(digest)})
 	if err != nil {
 		return nil, fmt.Errorf("pipeline kind: marshal reply: %w", err)
 	}

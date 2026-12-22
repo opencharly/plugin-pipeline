@@ -1,47 +1,51 @@
-# AGENTS.md — plugin-pipeline
+# plugin-pipeline — agent rules
 
-Standalone plugin repo owning the `pipeline` word: `kind:pipeline` and `subcommand:pipeline`
-(D-PLUG-1). The repository is the plugin candy and its Go module (`github.com/opencharly/plugin-pipeline`).
+> The org rulebook is the umbrella [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md).
+> It governs this repo. This file adds the rules only this repo has; read the org rulebook first.
+> The D-numbers are rows of the umbrella's [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md).
 
-`charly pipeline run <name>` reads the pipeline through the host `project` row, validates it with
-`workflowkit.ValidatePipeline`, and hands one request to the runner seam in `runner.go`. The
-`pipeline:` node's body is `schema/pipeline.cue`'s `#Pipeline`; the stage vocabulary is the
-contract's (`schema.#Stage`). The plugin serves no verb: a verb is a fact or a protocol
-observation (D-VERB-6).
+## C0 for this repo
 
-Canonical files:
+- `/charly-pipeline:pipeline` — the kind and its command; before any change here.
+- `/charly-internals:plugin` — before a change to `plugin.go`, `cmd/` or `charly.yml`.
+- `/charly-internals:go` — before a change to `schema/` or `params/`.
 
-- `charly.yml` — the `plugin-pipeline:` candy (`module:`, `provide:`, `step:`) and the `pipeline:`
-  skill node.
-- `plugin.go` (the methods), `cli.go`, `entity.go`, `runner.go`, `workflowkit/`,
-  `schema/pipeline.cue`, `params/cue_types_gen.go` (generated — never hand-edit),
-  `cmd/serve/main.go`.
+## The schema decides what one stage may be
 
-## Load these skills first (R0)
+*Enforces: C4.* **When:** a rule about a pipeline is added or changed. **Do:** a rule one stage can
+answer goes into `#Stage` (`schema/stage.cue`); only a rule that needs the whole pipeline — an `after:`
+naming a stage, a cycle, a `lane:` over a declared parameter — goes into `workflowkit`, which the kind's
+`validate` method serves. **Done when:** `pipeline_schema_corpus_test.go` refuses the bad stage, or
+`workflowkit/validate_test.go` the bad pipeline, and not both.
 
-- `/charly-pipeline:pipeline` — the `charly pipeline` reference, `.agents/skills/pipeline/SKILL.md`.
-- `/charly-internals:plugin` — the plugin authoring reference and the per-plugin CUE schema.
-- `/charly-internals:go` — SDD and the schema → generated-code pipeline.
-- `/charly-internals:git-workflow` — before any git/PR action.
+## The Go types follow the schema
 
-## Build / validate / test
+*Enforces: C6.* **When:** `schema/` changes. **Do:** regenerate `params/cue_types_gen.go` with
+`charly candy params plugin-pipeline`, never by hand. `params/stage.go` is written by hand, because the
+generator renders the `#Stage` union as an untyped map: an arm added to `#StageAlt` is added there.
+**Done when:** `TestGeneratedParamsAreCurrentAndReproducible` and `TestStageHasTheArmsOfTheSchema`
+pass.
 
-- `go build ./...`, `go vet ./...`, `gofmt -l .` and `go test ./...` at the repository root.
-- `charly box validate` at the repo root — the structural check of the candy.
-- The merge gate is the org-wide `charly/pr-validator` (`validate / validate`, defined in
-  `opencharly/.github`); this repo has no per-repo candy gate.
+## One spec release
 
-## Modify this repo
+*Enforces: C5.* **When:** the spec pin moves. **Do:** move it in `go.mod` and `cue.mod/module.cue`
+together. **Done when:** `TestTheCueModuleNamesTheSpecTheGoModuleLinks` passes.
 
-- Edit the candy, the Go source and `schema/pipeline.cue` together: the schema is the single
-  source for `params/cue_types_gen.go`, and `TestGeneratedParamsAreCurrentAndReproducible` fails when
-  the committed file is stale or not reproducible.
-- The stage-graph rules live in `workflowkit` (`stage.go` — the arm dispatcher, the `after:`
-  topology and the schema defaults — and `validate.go`); the kind's `validate` row serves them.
-- Persistent run state goes through the host `record` rows, never a file in the project tree.
-- Keep the `pipeline` skill in step with any change to the command or the kind.
+## Core is the only way out
 
-## Landing
+*Enforces: C3.* **When:** the command needs a pipeline, or a run needs to keep state. **Do:** ask core's
+host service (D-PROTO-13); never read or write a file of the project. **Done when:**
+`TestRunReadsThePipelineFromCore` passes.
 
-Load `/charly-internals:git-workflow` before any git/PR action. The authoritative rulebook is the
-umbrella `AGENTS.md` in `opencharly/opencharly`.
+## The gate
+
+| Change class | Command, at the repository root |
+|---|---|
+| any | `gofmt -l .`, `go vet ./...`, `golangci-lint run ./...`, `go test ./...` |
+| `charly.yml` | the above and `charly box validate` |
+
+## Where things are documented
+
+- `README.md` — what the plugin is, and its layout.
+- `.agents/skills/pipeline/SKILL.md` — authoring and running a pipeline; it changes with the kind and the
+  command. `cold-read.md` beside it holds the tasks a new reader must pass.

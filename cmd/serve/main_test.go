@@ -1,65 +1,26 @@
 package main_test
 
-// main_test.go — the plugin as a process of its own: it builds this command, starts it as core does
-// (D-PROTO-2, one inherited descriptor), and asks it `describe` over it.
+// main_test.go — the plugin as a process of its own, started as core starts it.
 
 import (
 	"context"
-	"net"
-	"os"
-	"os/exec"
-	"path/filepath"
+	"encoding/base64"
+	"encoding/json"
 	"strings"
-	"syscall"
 	"testing"
-	"time"
 
+	"github.com/opencharly/sdk/plugintest"
 	pb "github.com/opencharly/spec/proto"
-	"github.com/opencharly/spec/transport"
+	"github.com/opencharly/spec/spec"
 )
 
-// startPlugin starts bin serving on one end of a socket pair and returns the connection of the other.
-func startPlugin(t *testing.T, bin string) *transport.Conn {
-	t.Helper()
-	fds, err := syscall.Socketpair(syscall.AF_UNIX, syscall.SOCK_STREAM, 0)
-	if err != nil {
-		t.Fatalf("socketpair: %v", err)
-	}
-	coreEnd, pluginEnd := os.NewFile(uintptr(fds[0]), "core"), os.NewFile(uintptr(fds[1]), "plugin")
-	conn, err := net.FileConn(coreEnd)
-	_ = coreEnd.Close()
-	if err != nil {
-		t.Fatalf("connect the core end: %v", err)
-	}
-	cmd := exec.Command(bin, "serve")
-	cmd.Env = []string{transport.PluginSocketEnv + "=3"}
-	cmd.ExtraFiles = []*os.File{pluginEnd}
-	cmd.Stderr = os.Stderr
-	if err := cmd.Start(); err != nil {
-		t.Fatalf("start the plugin: %v", err)
-	}
-	_ = pluginEnd.Close()
-	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	plugin, err := transport.Connect(conn)
-	if err != nil {
-		t.Fatalf("connect to the plugin: %v", err)
-	}
-	t.Cleanup(func() { _ = plugin.Close() })
-	return plugin
-}
+const graph = `{"description":"d","stage":{"build":{"step":[{"run":"x","command":"true"}]}}}`
 
-// TestAStartedPluginAnswersItsMethods: the built binary, started as core starts it, names its module
-// and methods, and its `validate` method answers a diagnostic for a stage graph the schema admits and
-// the plugin refuses.
+// TestAStartedPluginAnswersItsMethods: the process names its module and methods, and its `validate`
+// method answers a diagnostic for a stage graph the schema admits and the plugin refuses.
 func TestAStartedPluginAnswersItsMethods(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "plugin-pipeline-serve")
-	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
-		t.Fatalf("build cmd/serve: %v\n%s", err, out)
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	plugin := startPlugin(t, bin)
-	described, err := plugin.Charly.Describe(ctx, &pb.Empty{})
+	plugin := plugintest.Start(t, ".", nil)
+	described, err := plugin.Describe(t.Context(), &pb.Empty{})
 	if err != nil {
 		t.Fatalf("describe: %v", err)
 	}
@@ -67,12 +28,84 @@ func TestAStartedPluginAnswersItsMethods(t *testing.T) {
 	if got := string(described.GetDescribe()); got != want {
 		t.Fatalf("describe answered %s, want %s", got, want)
 	}
-	const node = `{"identity":"p","body":{"description":"d","stage":{"a":{"after":["gone"],"step":{"step":[{"run":"x","command":"true"}]}}}}}`
-	validated, err := plugin.Charly.Validate(ctx, &pb.ValidateInput{Validate: []byte(node)})
+	const node = `{"identity":"p","body":{"description":"d","stage":{"a":{"after":["gone"],"step":[{"run":"x","command":"true"}]}}}}`
+	validated, err := plugin.Validate(t.Context(), &pb.ValidateInput{Validate: []byte(node)})
 	if err != nil {
 		t.Fatalf("validate: %v", err)
 	}
 	if got := string(validated.GetValidate()); !strings.Contains(got, "gone") {
 		t.Fatalf("validate answered %s, want a diagnostic naming the unknown stage", got)
+	}
+}
+
+// host is core's side of the test: it answers `project` with one pipeline and records what was asked.
+type host struct {
+	pb.UnimplementedCharlyServer
+	asked chan string
+}
+
+func (h host) Project(_ context.Context, in *pb.ProjectInput) (*pb.ProjectOutput, error) {
+	h.asked <- string(in.GetProject())
+	var value spec.Opaque
+	if err := json.Unmarshal([]byte(graph), &value); err != nil {
+		return nil, err
+	}
+	reply, err := json.Marshal(spec.Resolved{Kind: "pipeline", Digest: spec.Digest("sha256:" + strings.Repeat("0", 64)), Value: value})
+	return &pb.ProjectOutput{Project: reply}, err
+}
+
+// TestRunReadsThePipelineFromCore: `charly pipeline run nightly` asks core for the node and gets as far
+// as the stage runner, which refuses by name and never reports success.
+func TestRunReadsThePipelineFromCore(t *testing.T) {
+	core := host{asked: make(chan string, 1)}
+	stream, err := plugintest.Start(t, ".", core).Run(t.Context())
+	if err != nil {
+		t.Fatalf("run: %v", err)
+	}
+	id := strings.Repeat("a", 32)
+	header := `{"call_id":"` + id + `","key":"subcommand:pipeline","project":"sha256:` + strings.Repeat("b", 64) + `","deadline":"1m"}`
+	if err := stream.Send(&pb.TerminalFrame{HeaderJson: []byte(header), CallId: id, InputJson: []byte(`{"config":{"args":["run","nightly"]}}`)}); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	var stderr strings.Builder
+	exit := -1
+	for exit < 0 {
+		frame, err := stream.Recv()
+		if err != nil {
+			t.Fatalf("receive: %v", err)
+		}
+		var arm struct {
+			Chunk struct {
+				Stream string `json:"stream"`
+				Data   string `json:"data"`
+			} `json:"chunk"`
+			Exit *struct {
+				Status int `json:"exit_status"`
+			} `json:"exit"`
+		}
+		if err := json.Unmarshal(frame.GetStreamJson(), &arm); err != nil {
+			t.Fatal(err)
+		}
+		if arm.Chunk.Stream == "stderr" {
+			data, err := base64.StdEncoding.DecodeString(arm.Chunk.Data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			stderr.Write(data)
+		}
+		if arm.Exit != nil {
+			exit = arm.Exit.Status
+		}
+	}
+	select {
+	case got := <-core.asked:
+		if !strings.Contains(got, `"nightly"`) {
+			t.Errorf("the plugin asked core for %s, want the node nightly", got)
+		}
+	default:
+		t.Error("the plugin never asked core for the pipeline")
+	}
+	if exit == 0 || !strings.Contains(stderr.String(), "the stage runner is not implemented") {
+		t.Fatalf("exit %d, stderr %q: want a refusal naming the missing stage runner", exit, stderr.String())
 	}
 }
