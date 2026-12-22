@@ -3,12 +3,14 @@ package pluginpipeline
 import (
 	"io/fs"
 	"os"
-	"regexp"
+	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"cuelang.org/go/cue"
-	"cuelang.org/go/mod/modfile"
 
+	"github.com/opencharly/plugin-pipeline/params"
 	"github.com/opencharly/spec/schemacompose"
 )
 
@@ -22,31 +24,6 @@ func servedUnit(t *testing.T) cue.Value {
 		t.Fatalf("compose schema/: %v", err)
 	}
 	return v
-}
-
-// TestTheCueModuleNamesTheSpecTheGoModuleLinks: the CUE module (D-SCH-2) and the Go module name one
-// spec release, so a reader of either sees the contract the plugin is built on.
-func TestTheCueModuleNamesTheSpecTheGoModuleLinks(t *testing.T) {
-	gomod, err := os.ReadFile("go.mod")
-	if err != nil {
-		t.Fatal(err)
-	}
-	linked := regexp.MustCompile(`(?m)^\s*github\.com/opencharly/spec (v\S+)`).FindSubmatch(gomod)
-	raw, err := os.ReadFile("cue.mod/module.cue")
-	if err != nil {
-		t.Fatal(err)
-	}
-	mod, err := modfile.Parse(raw, "cue.mod/module.cue")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if mod.Module != "github.com/opencharly/plugin-pipeline" && mod.Module != "github.com/opencharly/plugin-pipeline@v0" {
-		t.Errorf("the CUE module is %q", mod.Module)
-	}
-	dep := mod.Deps["github.com/opencharly/spec@v0"]
-	if linked == nil || dep == nil || dep.Version != string(linked[1]) {
-		t.Fatalf("cue.mod names spec %+v, go.mod links %s", dep, linked)
-	}
 }
 
 // composedDocument is what core would derive for a project whose one plugin is this one: the kind, the
@@ -100,5 +77,30 @@ func TestTheModuleComposesIntoADocument(t *testing.T) {
 		if (err == nil) != c.ok {
 			t.Errorf("%s of %s: accepted=%v, want %v: %v", c.def, value, err == nil, c.ok, err)
 		}
+	}
+}
+
+// TestStageHasTheArmsOfTheSchema: the generator renders the #Stage union as an untyped map, so its Go
+// type is written by hand. An arm of #StageAlt it lacks would be dropped when a pipeline is decoded.
+func TestStageHasTheArmsOfTheSchema(t *testing.T) {
+	arms, err := servedUnit(t).LookupPath(cue.ParsePath("#StageAlt")).Fields()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want, got []string
+	for arms.Next() {
+		want = append(want, arms.Selector().Unquoted())
+	}
+	stage := reflect.TypeFor[params.Stage]()
+	for i := range stage.NumField() {
+		if f := stage.Field(i); !f.Anonymous {
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			got = append(got, name)
+		}
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if len(want) == 0 || !slices.Equal(got, want) {
+		t.Fatalf("params.Stage has the arms %v, #StageAlt has %v", got, want)
 	}
 }

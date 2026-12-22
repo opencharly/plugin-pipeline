@@ -18,7 +18,7 @@ The plugin is an out-of-tree Go module served over the method-table service. One
 - **The runner.** The command surface resolves the pipeline through the host and hands one request
   to the runner seam in `runner.go`; each seam refuses until the stage runner is wired in.
 - **Schema.** `schema/` is the single source for `params/cue_types_gen.go`; `params/stage.go` is the
-  hand-written type of the stage union. Regenerate with `charly candy params plugin-pipeline`.
+  hand-written type of the stage union. Regenerate with `go test ./params -update`.
 
 ## Layout
 

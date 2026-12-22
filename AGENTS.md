@@ -21,15 +21,15 @@ naming a stage, a cycle, a `lane:` over a declared parameter — goes into `work
 ## The Go types follow the schema
 
 *Enforces: C6.* **When:** `schema/` changes. **Do:** regenerate `params/cue_types_gen.go` with
-`charly candy params plugin-pipeline`, never by hand. `params/stage.go` is written by hand, because the
+`go test ./params -update`, never by hand. `params/stage.go` is written by hand, because the
 generator renders the `#Stage` union as an untyped map: an arm added to `#StageAlt` is added there.
-**Done when:** `TestGeneratedParamsAreCurrentAndReproducible` and `TestStageHasTheArmsOfTheSchema`
+**Done when:** `TestTheTypesAreGeneratedFromTheSchema` and `TestStageHasTheArmsOfTheSchema`
 pass.
 
 ## One spec release
 
 *Enforces: C5.* **When:** the spec pin moves. **Do:** move it in `go.mod` and `cue.mod/module.cue`
-together. **Done when:** `TestTheCueModuleNamesTheSpecTheGoModuleLinks` passes.
+together. **Done when:** `TestTheRepositoryStatesWhatThePluginAnswers` passes.
 
 ## Core is the only way out
 

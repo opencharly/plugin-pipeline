@@ -51,7 +51,7 @@ Before you author a `pipeline:` node, change its stage rules, or touch `charly p
    `input_file:`, `output_file:` and `schedule: {cron: "<5-field cron>"}`.
 2. Run it with `charly pipeline run <name>`; install or inspect its schedule with `charly
    pipeline schedule apply|list|remove|run-now [<name>]`.
-3. Regenerate the Go params after a schema edit with `charly candy params plugin-pipeline`; a
+3. Regenerate the Go params after a schema edit with `go test ./params -update`; a
    test fails when the committed file is stale.
 
 ## When it goes wrong

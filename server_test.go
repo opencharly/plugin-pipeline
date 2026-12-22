@@ -95,7 +95,9 @@ func TestValidateReportsEveryStageGraphRule(t *testing.T) {
 			t.Fatalf("body: %v", err)
 		}
 		input, err := json.Marshal(spec.ValidateInput{Identity: "p", Body: b, Repo_root: "/project",
-			Stack: map[string][]spec.Ref{"web": {"nginx"}}})
+			Reference: map[string]spec.Ref{"release": "shop.release"},
+			Node:      map[string]spec.KindNode{"shop.release": {Identity: "release", Kind: "pipeline", Body: b}},
+			Stack:     map[string][]spec.Ref{"web": {"nginx"}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -111,8 +113,11 @@ func TestValidateReportsEveryStageGraphRule(t *testing.T) {
 		}
 		return reply.Diagnostic
 	}
-	if d := validate(goodBody); len(d) != 0 {
-		t.Fatalf("a valid pipeline drew diagnostics: %v", d)
+	const calls = `{"description":"d","stage":{"release":{"pipeline":"release"}}}`
+	for _, body := range []string{goodBody, calls} {
+		if d := validate(body); len(d) != 0 {
+			t.Fatalf("a valid pipeline drew diagnostics: %v", d)
+		}
 	}
 	for name, tc := range map[string]struct{ body, want string }{
 		"an after naming no stage": {`{"description":"d","stage":{"a":{"after":["ghost"],"step":[{"check":"a","command":"true"}]}}}`, `"ghost"`},
