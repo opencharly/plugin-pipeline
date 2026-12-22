@@ -1,6 +1,7 @@
 package workflowkit
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -16,11 +17,7 @@ import (
 func validPipeline() *params.Pipeline {
 	return &params.Pipeline{
 		Description: "valid fixture",
-		Use: spec.Use{Parameter: map[string]struct {
-			Default     spec.Text    `yaml:"default,omitempty" json:"default,omitempty"`
-			Description spec.Text    `yaml:"description,omitempty" json:"description,omitempty"`
-			One_of      spec.TextSet `yaml:"one_of,omitempty" json:"one_of,omitempty"`
-		}{"beds": {Description: "the beds"}}},
+		Use:         spec.Use{"parameter": map[string]any{"beds": map[string]any{"description": "the beds"}}},
 		Stage: map[string]params.Stage{
 			"build": stepStage(charlyCmd("build it", `echo build`)),
 			"check": ranAfter(stepStage(charlyCmd("check it", `echo check`)), "build"),
@@ -65,6 +62,33 @@ func TestValidateRejectsLaneOverUndeclaredParameter(t *testing.T) {
 	err := ValidatePipeline(p)
 	if err == nil || !strings.Contains(err.Error(), `"ghost"`) {
 		t.Fatalf("a lane over an undeclared parameter must be refused by name: %v", err)
+	}
+}
+
+// TestValidateReadsAPipelinesParameters decodes each body as core sends it: a lane runs over a parameter
+// the pipeline needs or uses, and over nothing else.
+func TestValidateReadsAPipelinesParameters(t *testing.T) {
+	for name, c := range map[string]struct {
+		fields string
+		ok     bool
+	}{
+		"needed":              {`"need":{"parameter":{"bed":{}}},`, true},
+		"used":                {`"use":{"parameter":{"bed":{"default":"web"}}},`, true},
+		"another is declared": {`"need":{"parameter":{"tag":{}}},"use":{"parameter":{"size":{}}},`, false},
+		"another capability":  {`"need":{"env":{"bed":{}}},`, false},
+		"none is declared":    {``, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var p params.Pipeline
+			body := `{"description":"d",` + c.fields + `"stage":{"run":{"lane":{"over":"bed"},"step":[{"check":"x","command":"y"}]}}}`
+			if err := json.Unmarshal([]byte(body), &p); err != nil {
+				t.Fatal(err)
+			}
+			err := ValidatePipeline(&p)
+			if (err == nil) != c.ok || (err != nil && !strings.Contains(err.Error(), `"bed"`)) {
+				t.Errorf("ValidatePipeline(%s) = %v, want ok=%v", body, err, c.ok)
+			}
+		})
 	}
 }
 

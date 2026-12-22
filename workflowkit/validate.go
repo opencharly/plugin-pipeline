@@ -60,13 +60,16 @@ func ValidatePipeline(p *params.Pipeline) error {
 }
 
 // declaresParameter reports whether the pipeline names the parameter under `need:` or `use:`
-// (D-FLOW-1: a pipeline's parameters are its needs and uses).
+// (D-FLOW-1: a pipeline's parameters are its needs and uses). Core gives both their shape and holds the
+// body to it (D-SCH-12); here they are open values, and one that holds no parameters declares none.
 func declaresParameter(p *params.Pipeline, name string) bool {
-	if _, ok := p.Need.Parameter[name]; ok {
-		return true
+	for _, table := range []map[string]any{p.Need, p.Use} {
+		parameters, _ := table["parameter"].(map[string]any)
+		if _, ok := parameters[name]; ok {
+			return true
+		}
 	}
-	_, ok := p.Use.Parameter[name]
-	return ok
+	return false
 }
 
 // StageNames returns the pipeline's stage names in declaration-independent (sorted) order:
