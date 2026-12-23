@@ -39,7 +39,7 @@ jobs:
   release:
     needs: tag
     if: github.event_name != 'workflow_run' || needs.tag.outputs.tag != ''
-    uses: opencharly/.github/.github/workflows/plugin-release.yml@v2026.356.0117
+    uses: opencharly/.github/.github/workflows/plugin-release.yml@v2026.357.0355
     with:
       tag: ${{ needs.tag.outputs.tag }}
       push: ${{ github.event_name == 'workflow_run' }}
