@@ -1,38 +1,46 @@
 # plugin-pipeline
 
-The pipeline plugin for OpenCharly: the one workflow kind and its command. A pipeline is a
-named set of stages run in the host venue, ordered by `after:`; `charly pipeline run <name>`
-runs one, and it is also what a declared `schedule:` fires.
+The workflow kind `pipeline`, a named set of stages ordered by `after:`, which this plugin checks and does not run, and its command `charly pipeline`, which refuses.
 
-The plugin is an out-of-tree Go module served over the method-table service. One word, two roles:
+## What it provides
 
-| Role | Surface |
-|---|---|
-| `kind:pipeline` | the `pipeline:` node — `description`, `stage`, optionally `need`, `use`, `input_file`, `output_file`, `schedule` — resolved and validated here |
-| `subcommand:pipeline` | `charly pipeline run <name>`, `charly pipeline resume <name>`, `charly pipeline schedule <apply\|list\|remove\|run-now>` |
+- `kind:pipeline` — the `pipeline:` node. Core loads it, and `charly box validate` names each rule it breaks.
+- `subcommand:pipeline` — `charly pipeline run`, `resume` and `schedule`. Each ends with an error: what is wrong with
+  the call, or else `the stage runner is not implemented`.
 
-- **Validation.** The schema declares the body (`schema/pipeline.cue`) and the stage
-  (`schema/stage.cue`), and decides what one stage may be: exactly one arm, its fields and words.
-  The kind's `validate` method decides what needs the whole pipeline: an `after:` naming a stage, no
-  cycle, a `lane:` over a declared parameter.
-- **The runner.** The command surface resolves the pipeline through the host and hands one request
-  to the runner seam in `runner.go`; each seam refuses until the stage runner is wired in.
-- **Schema.** `schema/` is the single source for `params/cue_types_gen.go`; `params/stage.go` is the
-  hand-written type of the stage union. Regenerate with `go test ./params -update`.
+## Use it
 
-## Layout
+A repository that writes a pipeline declares this plugin in its `charly.yml`, unless its charly has the word built in:
 
-The repository is the plugin's one candy and its one Go module:
+```yaml
+plugin:
+  pipeline: '@github.com/opencharly/plugin-pipeline:<release>'
 
-- `charly.yml` — the `plugin-pipeline:` candy (`module:`, `provide:`) and the `pipeline-skill:` node.
-- `plugin.go` (the server), `cli.go` (the command), `entity.go`, `runner.go`, `workflowkit/` (the
-  stage model and the stage-graph rules), `schema/`, `params/`,
-  `cmd/serve/main.go`.
-- `.github/workflows/` — the CalVer tag at every merge commit, and the release image.
+nightly:
+  pipeline:
+    description: Build the project, then test it.
+    stage:
+      build:
+        step:
+          - run: build the project
+            command: make
+            guard: {unless: make --question}
+      test:
+        after: [build]
+        step:
+          - check: the tests pass
+            command: make test
+```
 
-## Related
+`<release>` is one of the [tags of this repository](https://github.com/opencharly/plugin-pipeline/tags).
+`charly box validate`, run in the repository's root, checks the pipeline.
 
-- `/charly-pipeline:pipeline` — the `charly pipeline` reference, the skill `.agents/skills/pipeline/SKILL.md`,
-  routed by the `pipeline:` node in `charly.yml`.
-- `/charly-internals:plugin` — the plugin model.
-- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
+Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-pipeline/plugin-pipeline/
+
+## OpenCharly
+
+**The hive coding tool for you and your agents.**
+
+- Documentation: https://opencharly.ai
+- Development happens in the [opencharly/opencharly](https://github.com/opencharly/opencharly) umbrella: its README is the development setup, its `AGENTS.md` is the rulebook.
+- Issues: file them in this repository, through the org issue form.

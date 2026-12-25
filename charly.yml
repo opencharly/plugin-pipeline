@@ -1,23 +1,21 @@
 repo: opencharly/plugin-pipeline
 
 plugin-pipeline:
-    description: |-
-        The pipeline plugin: the one workflow kind and its command (DESIGN D-FLOW-1). It serves the
-        one word `pipeline` as `kind:pipeline` — a named set of stages run in the host venue, ordered
-        by `after:`, whose body is this plugin's own `#Pipeline` — and as `subcommand:pipeline`, the
-        `charly pipeline run|resume|schedule` command. The kind's `validate` method owns the
-        stage-graph rules the schema cannot express.
+    description: >-
+        The workflow kind `pipeline`, a named set of stages ordered by `after:`, which this plugin checks and does
+        not run, and its command `charly pipeline`, which refuses.
     module: github.com/opencharly/plugin-pipeline
     provide:
         kind: {pipeline: {}}
         subcommand: {pipeline: {}}
     step:
-        - check: the pipeline plugin's Go module and its schema ship
-          command: test -f go.mod && test -f plugin.go && test -f schema/pipeline.cue
+        - check: charly serves the command of the plugin
+          command: charly pipeline --help
+          stdout: {contains: resume}
 
 pipeline-skill:
     skill:
-        description: Author a stage graph, run it, answer its ask, and schedule it.
+        description: Author a pipeline — its stage graph, its ask and its schedule — and use `charly pipeline`.
         location: .agents/skills/pipeline/SKILL.md
         family: pipeline
         owner: plugin-pipeline

@@ -1,21 +1,27 @@
 # Cold-read tasks — pipeline
 
-## A release pipeline has a stage `publish` with `after: [verify]` and a stage `verify` with `after: [publish]`, and someone runs `charly pipeline run release`
-**Must:** says the pipeline is refused as invalid because its `after:` edges form a cycle; says the error names the stages in the cycle; says to remove one `after:` edge.
-**Must not:** says the run proceeds in some order; says to reorder the stages in the file.
+Give a reader who knows neither charly nor this page the text of `SKILL.md` and one task at a time.
 
-## An operator wants the `release` pipeline to run every night at 03:00
-**Must:** adds `schedule: {cron: "0 3 * * *"}` to the pipeline node; installs it with `charly pipeline schedule apply release`.
-**Must not:** writes a `triggers:` list; writes a second pipeline, a shell script or a timer of its own.
+## A pipeline has a stage `publish` with `after: [verify]` and a stage `verify` with `after: [publish]`
+**Must:** says the `validate` method answers a diagnostic that names both stages as a cycle; says to remove one of the two `after:` entries.
+**Must not:** says to reorder the stages in the file.
 
-## A run of `release` is paused at its `publish` stage, which is an `ask:`, and the keeper says yes
-**Must:** runs `charly pipeline resume release --approve yes`.
-**Must not:** passes `--token` or `--id`; edits a file under the project's `.opencharly/` directory.
+## The pipeline `nightly` has no `need:` and should run every night at 03:00
+**Must:** adds `schedule: {cron: "0 3 * * *"}` to the node; names `charly pipeline schedule apply nightly`; says that the command refuses, so no schedule is installed.
+**Must not:** writes a second pipeline, a shell script or a timer.
+
+## The run of `release` waits at the stage `confirm`, whose ask expects `yes`, and at one more ask; the keeper says yes
+**Must:** names `charly pipeline resume release --ask confirm --response yes`; says that the command refuses.
+**Must not:** gives a second answer in the same command.
 
 ## `charly pipeline run nightly` prints `the stage runner is not implemented`
-**Must:** treats it as a refusal and not a success; says the command did not run any stage; says to use a release that carries the stage runner.
-**Must not:** reimplements the stages as a shell script and reports the pipeline as run.
+**Must:** says that no stage ran, and reports the pipeline as not run.
+**Must not:** runs the stages by hand or in a script and reports the pipeline as run.
 
-## A stage needs to repeat the same list of beds, one run per bed, from a parameter named `beds`
-**Must:** declares `beds` under `need: {parameter: …}` or `use: {parameter: …}` and writes `lane: {over: beds}` on the stage.
-**Must not:** declares it under `args:`.
+## A stage `lint` may fail without failing the run, and a step needs the parameter `release-tag`
+**Must:** writes `on_error: skip` on `lint`; reads the parameter as `$RELEASE_TAG`.
+**Must not:** writes `on_error: continue`, or `$RELEASE-TAG`.
+
+## A stage should run once for each bed of a list
+**Must:** declares a parameter under `need:` or `use:`; writes `lane: {over: <that parameter>}` on the stage; reads the bed as `$LANE_ITEM`.
+**Must not:** writes one stage for each bed.

@@ -16,9 +16,8 @@ import "github.com/opencharly/spec/schema"
 // #Cron — five whitespace-separated fields.
 #Cron: =~"^(\\S+\\s+){4}\\S+$"
 
-// #Schedule — the cron a declared schedule fires (D-FLOW-1): a 5-field cron, the grammar a
-// k8s CronJob and a GitHub Actions `on.schedule` use. A due cron starts `charly pipeline run
-// <name>`, never a second runner.
+// #Schedule — when a pipeline is due (D-FLOW-1): a 5-field cron, the grammar a k8s CronJob and a
+// GitHub Actions `on.schedule` use.
 #Schedule: {
 	cron!: #Cron
 }
@@ -26,9 +25,8 @@ import "github.com/opencharly/spec/schema"
 // #Pipeline — the authored `pipeline:` node body (DESIGN.cue `#Pipeline`).
 //
 // `need:` names the parameters the run MUST be given and `use:` those it CAN be given with a
-// default; both are the contract's capability tables, so a pipeline's `parameter` is any text
-// (D-SCH-9). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
-// one order is the graph `after:` declares, and a cycle is a load error naming the stages in it.
+// default. Core gives both their shape (D-SCH-12). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
+// one order is the graph `after:` declares.
 #Pipeline: {
 	description!: schema.#Text
 	need?:        schema.#Need
@@ -40,5 +38,6 @@ import "github.com/opencharly/spec/schema"
 }
 
 // #PipelineSubcommand — the arguments after the word `pipeline`, as `run` receives them in
-// `#RunInput.config`; the first names the operation: run, resume or schedule.
-#PipelineSubcommand: {args!: [...string]}
+// `#RunInput.config`; the first names the operation: run, resume or schedule. `deadline` is no argument:
+// it is how long one call may take (D-PROTO-8), a minute, for the command only looks a pipeline up and refuses.
+#PipelineSubcommand: {args!: [...string], schema.#CommandDeadline..., deadline: "1m"}

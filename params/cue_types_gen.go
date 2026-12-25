@@ -9,9 +9,8 @@ import (
 // #Cron — five whitespace-separated fields.
 type Cron string
 
-// #Schedule — the cron a declared schedule fires (D-FLOW-1): a 5-field cron, the grammar a
-// k8s CronJob and a GitHub Actions `on.schedule` use. A due cron starts `charly pipeline run
-// <name>`, never a second runner.
+// #Schedule — when a pipeline is due (D-FLOW-1): a 5-field cron, the grammar a k8s CronJob and a
+// GitHub Actions `on.schedule` use.
 type Schedule struct {
 	Cron Cron `yaml:"cron,omitempty" json:"cron"`
 }
@@ -19,9 +18,8 @@ type Schedule struct {
 // #Pipeline — the authored `pipeline:` node body (DESIGN.cue `#Pipeline`).
 //
 // `need:` names the parameters the run MUST be given and `use:` those it CAN be given with a
-// default; both are the contract's capability tables, so a pipeline's `parameter` is any text
-// (D-SCH-9). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
-// one order is the graph `after:` declares, and a cycle is a load error naming the stages in it.
+// default. Core gives both their shape (D-SCH-12). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
+// one order is the graph `after:` declares.
 type Pipeline struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
 
@@ -38,9 +36,14 @@ type Pipeline struct {
 	Stage map[string]Stage `yaml:"stage,omitempty" json:"stage"`
 }
 
+type Stage map[string]any
+
 // #PipelineSubcommand — the arguments after the word `pipeline`, as `run` receives them in
-// `#RunInput.config`; the first names the operation: run, resume or schedule.
+// `#RunInput.config`; the first names the operation: run, resume or schedule. `deadline` is no argument:
+// it is how long one call may take (D-PROTO-8), a minute, for the command only looks a pipeline up and refuses.
 type PipelineSubcommand struct {
+	Deadline string `yaml:"deadline,omitempty" json:"deadline"`
+
 	Args []string `yaml:"args,omitempty" json:"args"`
 }
 
@@ -63,6 +66,100 @@ type StageFields struct {
 // #Lane — run once per item of the list a parameter holds.
 type Lane struct {
 	Over spec.Name `yaml:"over,omitempty" json:"over"`
+}
+
+// #StageAlt — a stage does exactly one thing. In Go a #Stage is an open map, and the generated
+// StageFields types the fields that every stage has (rules.go).
+type StageAlt struct {
+	Step struct {
+		Step []spec.DeploymentStep `yaml:"step,omitempty" json:"step"`
+
+		After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+		When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	} `yaml:"step,omitempty" json:"step"`
+
+	Pipeline struct {
+		Pipeline spec.Ref `yaml:"pipeline,omitempty" json:"pipeline"`
+
+		After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+		When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	} `yaml:"pipeline,omitempty" json:"pipeline"`
+
+	Deployment struct {
+		Deployment spec.RefSet `yaml:"deployment,omitempty" json:"deployment"`
+
+		After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+		When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	} `yaml:"deployment,omitempty" json:"deployment"`
+
+	Candy struct {
+		Candy spec.RefSet `yaml:"candy,omitempty" json:"candy"`
+
+		After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+		When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	} `yaml:"candy,omitempty" json:"candy"`
+
+	Ask struct {
+		Ask StageAsk `yaml:"ask,omitempty" json:"ask"`
+
+		After spec.NameSet `yaml:"after,omitempty" json:"after,omitempty"`
+
+		When map[string]spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
+
+		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+
+		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	} `yaml:"ask,omitempty" json:"ask"`
 }
 
 // #StageAsk — an ask carries its answer channel, so a question with no channel is not an ask.
