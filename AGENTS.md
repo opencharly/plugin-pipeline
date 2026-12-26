@@ -1,91 +1,49 @@
-# AGENTS.md — plugin-pipeline
+# plugin-pipeline — agent rules
 
-Standalone plugin repo owning the workflow FRONT-END
-(`command:pipeline` + `verb:pipeline` + `kind:pipeline`). The plugin is a Go
-module at `candy/plugin-pipeline/` (module path
-`github.com/opencharly/plugin-pipeline/candy/plugin-pipeline`); the root
-`charly.yml` declares `discover: candy` (so the repo is a project and its candy is
-scanned) and carries the embedded `pipeline-skill:` skill entity.
+> The org rulebook is the umbrella [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md).
+> It governs this repo. This file adds the rules only this repo has; read the org rulebook first.
+> The D-numbers are rows of the umbrella's [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md).
 
-`charly pipeline run <entity>` resolves the authored entity, validates it with the
-repo-local `workflowkit.ValidatePipeline`, lowers it to the `(workflow.lobster,
-charly.yml)` pair with `workflowkit.Lower`, and dispatches the pair to the
-`workflow` PROVIDER CLASS as `workflow-run`. The `kind: pipeline` ENTITY BODY is this
-repo's own (`schema/pipeline.cue`'s `#Pipeline` / `#PipelineValue`), declared on the
-`kind` capability as `InputDef: "#PipelineValue"` — a kind body lives with the plugin
-that serves it, and the contract module keeps only #PipelineClassRoutes. EXECUTION is the engine's — the
-`workflow` provider (plugin-lobster today), NOT this repo. The seven stage kinds
-survive as ordinary `verb:` providers (`verb:agent/probe/ade/generate/emit/media/
-gate`), each a declarative body reachable from any plan.
+## C0 for this repo
 
-Canonical files:
+- `/charly-pipeline:pipeline` — the kind and its command; before any change here.
+- `/charly-internals:plugin` — before a change to `plugin.go`, `cmd/` or `charly.yml`.
+- `/charly-internals:go` — before a change to `schema/` or `params/`.
 
-- `candy/plugin-pipeline/charly.yml` — the `plugin-pipeline:` candy entity
-  (`plugin:` block, `plan:` checks) + the `pipeline-skill:` skill entity.
-- `candy/plugin-pipeline/` — the Go source: `plugin.go`, `cli.go`, `entity.go`,
-  `verb_env.go`, `refs.go`, `verb_<word>.go` (the seven lifted verb bodies),
-  `agent.go`, `probes.go`, `render.go`, `ade.go`, `emit.go`, `media.go`,
-  `llm.go`, `tools.go`, `schema/pipeline.cue`,
-  `params/cue_types_gen.go` (generated — do not hand-edit), `cmd/serve/main.go`.
-- `charly.yml` — the root manifest (`discover: candy`) referencing the candy's own
-  `pipeline-skill:` skill entity (declared in `candy/plugin-pipeline/charly.yml`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
-- `README.md` — user overview only; never agent guidance.
+## The schema decides what one stage may be
 
-## Load these skills first (R0)
+*Enforces: C4.* **When:** a rule about a pipeline is added or changed. **Do:** a rule one stage can
+answer goes into `#Stage` (`schema/stage.cue`); only a rule that needs the whole pipeline goes into
+`rules.go`, which the kind's `validate` method serves. **Done when:** the rule stands in one
+of the two, and a test refuses what breaks it: in `schema_test.go` for the schema, in
+`TestValidateNamesEachBrokenRule` for `rules.go`.
 
-- `/charly-pipeline:pipeline` — the `charly pipeline` engine reference (projected
-  from this candy's own `pipeline-skill:` entity). Load before changing the CLI
-  run leg, a lifted verb body, or a probe verb.
-- `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the unified Provider model, the per-plugin CUE-schema contract.
-- `/charly-internals:go` — SDD and the schema → generated-code pipeline
-  (`charly task cue-gen`).
-- `/charly-internals:git-workflow` — before any git/PR action.
+## The Go types follow the schema
 
-## Build / validate / test
+*Enforces: C6.* **When:** `schema/` changes. **Do:** regenerate `params/cue_types_gen.go` with
+`go test ./params -update`, never by hand.
+**Done when:** `TestTheTypesAreGeneratedFromTheSchema` passes.
 
-- `go build ./...` in `candy/plugin-pipeline/` — compile the plugin module.
-- `go test ./...` in `candy/plugin-pipeline/` — the plugin's Go tests.
-- `gofmt -l .` and `go vet ./...` in `candy/plugin-pipeline/` — run, with build and
-  test, by the required review's `go` job.
-- `charly box validate` at the repo root — the structural check (the candy +
-  `plugin:` block, CUE schema).
-- The merge gate is the **org-wide** `charly/pr-validator` (required check
-  `validate / validate`, defined in `opencharly/.github`); this repo has **no**
-  per-repo candy gate.
+## One spec release
 
-## Modify this repo
+*Enforces: C5.* **When:** the release of `github.com/opencharly/spec`, the contract module, moves. **Do:** move it in `go.mod` and `cue.mod/module.cue`
+together. **Done when:** `TestTheRepositoryStatesWhatThePluginAnswers` passes.
 
-- Edit the `plugin-pipeline:` candy entity, the Go source, and
-  `schema/pipeline.cue` **together** — the schema is the single source for
-  `params/cue_types_gen.go` (regenerate with `charly candy params plugin-pipeline`),
-  and `TestGeneratedParamsAreCurrentAndReproducible` fails if the committed params
-  do not reproduce or are stale.
-- Keep this engine **domain-neutral**: the omarchy PR-eval lane and the org
-  `plugin-review` validator are separate workflows. Do not add a `review` verb or
-  auto-merge here.
-- The authored `kind: pipeline` grammar lives in ONE place and it is HERE: the
-  entity body (`stage:`) is `#Pipeline`/`#PipelineValue` in `schema/pipeline.cue`, and
-  the load gate is this repo's `workflowkit.ValidatePipeline`. The schema declares the
-  per-verb input shapes, the probe surface and the kind body, and IMPORTS everything
-  the contract module owns — the six LLM defs, and the shared grammar defs the moved
-  body references (`schema.#StrVal`, `schema.#Step`, `schema.#TaskParamSpec`,
-  `schema.#WorkflowArgVal`) — one name, one home, never a local copy.
-- `workflowkit/` is the kind-aware machinery for THIS kind: `stage.go` (the stage
-  model — arm exclusivity, the `after:` topology and the schema defaults), `validate.go`,
-  `lower.go`, `graph.go` plus their tests and `testdata/`. It uses the CONTRACT's
-  kinds-blind helpers rather than restating them — `sdk/workflowkit.PlanRefs`/
-  `RewritePlanRefs` (the plan ref steps, the one place a `$step.json.field` reference is
-  parsed). A second copy of that grammar would be a second implementation of a rule the
-  lowering's own ref plumbing depends on (R2), so never fork one. (The expression-grammar
-  helpers `RefNames`/`RefIDs`/`Validate` retired with the authored `when:` expression:
-  D-FLOW-1 makes a stage's condition a matcher, never an expression.)
-- Keep the `pipeline-skill:` entity in step with any provider-surface change — it
-  is the projected source for `/charly-pipeline:pipeline`.
+## Core is the only way out
 
-## Landing
+*Enforces: C3.* **When:** the command needs to know something of the project. **Do:** ask core's host
+service (D-PROTO-13); never read or write a file of the project. **Done when:** `TestTheCommandRefuses`
+passes: its project has no files, only core's answers.
 
-Load `/charly-internals:git-workflow` before any git/PR action; it owns the
-landing mechanics. The authoritative rulebook is the umbrella `AGENTS.md` in
-`opencharly/opencharly` and `charly/AGENTS.md` in the charly repo.
+## The gate
+
+| Change class | Command, at the repository root |
+|---|---|
+| any | `gofmt -l .`, which must print nothing, `go vet ./...`, `golangci-lint run ./...`, `go test -count=1 ./...` — always with `-count=1`: the tests build and start the plugin, and Go's test cache does not see that it changed |
+| `charly.yml` | the above and `charly box validate` |
+
+## Where things are documented
+
+- `README.md` — what the plugin is, for a person who has never seen it.
+- `.agents/skills/pipeline/SKILL.md` — authoring a pipeline and using the command; it changes with the kind and the
+  command. `cold-read.md` beside it holds the tasks a new reader must pass.
