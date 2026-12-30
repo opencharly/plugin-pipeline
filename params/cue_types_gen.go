@@ -23,15 +23,15 @@ type Schedule struct {
 type Pipeline struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
 
-	Need spec.Need `yaml:"need,omitempty" json:"need,omitempty"`
+	Need spec.Need `yaml:"need,omitempty" json:"need,omitempty,omitzero"`
 
-	Use spec.Use `yaml:"use,omitempty" json:"use,omitempty"`
+	Use spec.Use `yaml:"use,omitempty" json:"use,omitempty,omitzero"`
 
 	Input_file spec.TextSet `yaml:"input_file,omitempty" json:"input_file,omitempty"`
 
 	Output_file spec.TextSet `yaml:"output_file,omitempty" json:"output_file,omitempty"`
 
-	Schedule Schedule `yaml:"schedule,omitempty" json:"schedule,omitempty"`
+	Schedule Schedule `yaml:"schedule,omitempty" json:"schedule,omitempty,omitzero"`
 
 	Stage map[string]Stage `yaml:"stage,omitempty" json:"stage"`
 }
@@ -54,13 +54,13 @@ type StageFields struct {
 
 	Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-	Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+	Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-	On_error string `yaml:"on_error,omitempty" json:"on_error"`
+	On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-	Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+	Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-	Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+	Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 }
 
 // #Lane — run once per item of the list a parameter holds.
@@ -80,13 +80,13 @@ type StageAlt struct {
 
 		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+		On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	} `yaml:"step,omitempty" json:"step"`
 
 	Pipeline struct {
@@ -98,13 +98,13 @@ type StageAlt struct {
 
 		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+		On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	} `yaml:"pipeline,omitempty" json:"pipeline"`
 
 	Deployment struct {
@@ -116,13 +116,13 @@ type StageAlt struct {
 
 		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+		On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	} `yaml:"deployment,omitempty" json:"deployment"`
 
 	Candy struct {
@@ -134,13 +134,13 @@ type StageAlt struct {
 
 		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+		On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	} `yaml:"candy,omitempty" json:"candy"`
 
 	Ask struct {
@@ -152,13 +152,13 @@ type StageAlt struct {
 
 		Timeout spec.Duration `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
-		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty"`
+		Retry spec.Retry `yaml:"retry,omitempty" json:"retry,omitempty,omitzero"`
 
-		On_error string `yaml:"on_error,omitempty" json:"on_error"`
+		On_error string `yaml:"on_error,omitempty" json:"on_error,omitempty"`
 
-		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty"`
+		Lane Lane `yaml:"lane,omitempty" json:"lane,omitempty,omitzero"`
 
-		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency"`
+		Concurrency spec.Count `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	} `yaml:"ask,omitempty" json:"ask"`
 }
 
@@ -170,7 +170,7 @@ type StageAsk struct {
 }
 
 type Answer struct {
-	Expect spec.Matcher `yaml:"expect,omitempty" json:"expect,omitempty"`
+	Expect spec.Matcher `yaml:"expect,omitempty" json:"expect,omitempty,omitzero"`
 
-	Unanswered string `yaml:"unanswered,omitempty" json:"unanswered"`
+	Unanswered string `yaml:"unanswered,omitempty" json:"unanswered,omitempty"`
 }
