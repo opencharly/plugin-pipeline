@@ -32,20 +32,20 @@ func rules(_ context.Context, node spec.ValidateInput) ([]string, error) {
 		stage := p.Stage[name]
 		for _, before := range stage.After {
 			if _, ok := p.Stage[string(before)]; !ok {
-				broken = append(broken, fmt.Sprintf("stage %q: `after:` names %q, which is no stage of this pipeline (D-FLOW-1)", name, before))
+				broken = append(broken, fmt.Sprintf("stage %q: `after:` names %q, which is no stage of this pipeline (D-PIPELINE-5)", name, before))
 			}
 		}
 		if over := string(stage.Lane.Over); over != "" && !hasParameter(p.Pipeline, over) {
-			broken = append(broken, fmt.Sprintf("stage %q: `lane:` names %q, which is no parameter of this pipeline: declare it under `need:` or `use:` (D-FLOW-1)", name, over))
+			broken = append(broken, fmt.Sprintf("stage %q: `lane:` names %q, which is no parameter of this pipeline: declare it under `need:` or `use:` (D-PIPELINE-5)", name, over))
 		}
 		for _, parameter := range slices.Sorted(maps.Keys(stage.When)) {
 			if !hasParameter(p.Pipeline, parameter) {
-				broken = append(broken, fmt.Sprintf("stage %q: `when:` names %q, which is no parameter of this pipeline: declare it under `need:` or `use:` (D-FLOW-1)", name, parameter))
+				broken = append(broken, fmt.Sprintf("stage %q: `when:` names %q, which is no parameter of this pipeline: declare it under `need:` or `use:` (D-PIPELINE-5)", name, parameter))
 			}
 		}
 	}
 	for _, cycle := range cycles(p.Stage) {
-		broken = append(broken, fmt.Sprintf("the stages %s wait for each other: `after:` forms a cycle (D-FLOW-1)", strings.Join(cycle, " -> ")))
+		broken = append(broken, fmt.Sprintf("the stages %s wait for each other: `after:` forms a cycle (D-PIPELINE-5)", strings.Join(cycle, " -> ")))
 	}
 	return broken, nil
 }

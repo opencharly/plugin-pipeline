@@ -6,7 +6,7 @@ description: 'The `pipeline` kind and the `charly pipeline` command: authoring a
 
 # charly pipeline — the one workflow kind
 
-A pipeline declares a named set of stages to run on the host, ordered by `after:` (DESIGN D-FLOW-1).
+A pipeline declares a named set of stages to run on the host, ordered by `after:` (DESIGN D-PIPELINE-1).
 
 **`plugin-pipeline` has no stage runner.** It checks a pipeline and runs none. Every `charly pipeline`
 command, `schedule list` included, ends with exit status 1. If its arguments are of the right form and `<name>` is
