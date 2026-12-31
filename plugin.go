@@ -1,6 +1,6 @@
-// Package pluginpipeline serves the kind `pipeline` and the command `charly pipeline` (D-FLOW-1).
+// Package pluginpipeline serves the kind `pipeline` and the command `charly pipeline` (D-PIPELINE-1).
 //
-// cmd/serve starts the server as a process of its own (D-PROTO-3).
+// cmd/serve starts the server as a process of its own.
 package pluginpipeline
 
 import (

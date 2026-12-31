@@ -12,7 +12,7 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// rules are those of D-FLOW-1 that need the whole pipeline: `after:` names its stages and forms no cycle,
+// rules are those of D-PIPELINE-5 that need the whole pipeline: `after:` names its stages and forms no cycle,
 // and `lane:` and `when:` name its parameters. What one stage may say is the schema's to decide.
 func rules(_ context.Context, node spec.ValidateInput) ([]string, error) {
 	raw, err := json.Marshal(node.Body)
@@ -51,7 +51,7 @@ func rules(_ context.Context, node spec.ValidateInput) ([]string, error) {
 }
 
 // hasParameter reports whether the pipeline needs or uses the parameter. Core gives `need:` and `use:`
-// their shape (D-SCH-12), so here they are open values.
+// their shape, so here they are open values.
 func hasParameter(p params.Pipeline, name string) bool {
 	for _, capabilities := range []map[string]any{p.Need, p.Use} {
 		parameters, _ := capabilities["parameter"].(map[string]any)

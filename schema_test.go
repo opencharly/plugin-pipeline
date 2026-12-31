@@ -80,8 +80,8 @@ func TestTheSchemaTakesThePipelinesOfTheDesign(t *testing.T) {
 }
 
 // TestTheSchemaSaysTheDefaultsAndTheReferences: what a stage has when it does not say it, how long
-// a call of the command may take (D-PROTO-8), and the kinds of
-// node that each arm names, by which core links them (D-FLOW-1, D-FLOW-3, D-VAL-2).
+// a call of the command may take (D-PIPELINE-6), and the kinds of
+// node that each arm names, by which core links them (D-PIPELINE-1, D-PIPELINE-2).
 func TestTheSchemaSaysTheDefaultsAndTheReferences(t *testing.T) {
 	module, err := schemacompose.ServedSchema(nil, os.DirFS("."), "schema")
 	if err != nil {
@@ -112,7 +112,7 @@ func TestTheSchemaSaysTheDefaultsAndTheReferences(t *testing.T) {
 }
 
 // composedDocument is what core derives for a project whose one plugin is this one: the kind, the
-// command's arguments, and a shape for each placeholder of spec (D-SCH-12). The shapes are small ones of
+// command's arguments, and a shape for each placeholder of spec. The shapes are small ones of
 // this test, so it proves where core's own are put and not what they say.
 const composedDocument = `package document
 
@@ -136,7 +136,7 @@ import (
 #InnerCandyName: schema.#Name
 `
 
-// TestTheSchemaComposesIntoADocument: core finds the definitions by the word (D-SCH-10), makes one
+// TestTheSchemaComposesIntoADocument: core finds the definitions by the word, makes one
 // document schema of them, and holds the steps, needs and uses of a pipeline to the shapes it gives.
 func TestTheSchemaComposesIntoADocument(t *testing.T) {
 	composed, err := schemacompose.ComposeDocument(nil, composedDocument,

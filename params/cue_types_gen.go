@@ -9,7 +9,7 @@ import (
 // #Cron — five whitespace-separated fields.
 type Cron string
 
-// #Schedule — when a pipeline is due (D-FLOW-1): a 5-field cron, the grammar a k8s CronJob and a
+// #Schedule — when a pipeline is due (D-PIPELINE-1): a 5-field cron, the grammar a k8s CronJob and a
 // GitHub Actions `on.schedule` use.
 type Schedule struct {
 	Cron Cron `yaml:"cron,omitempty" json:"cron"`
@@ -18,7 +18,7 @@ type Schedule struct {
 // #Pipeline — the authored `pipeline:` node body (DESIGN.cue `#Pipeline`).
 //
 // `need:` names the parameters the run MUST be given and `use:` those it CAN be given with a
-// default. Core gives both their shape (D-SCH-12). `stage:` is keyed by the stage's name; the map carries no declaration order, so the
+// default. Core gives both their shape. `stage:` is keyed by the stage's name; the map carries no declaration order, so the
 // one order is the graph `after:` declares.
 type Pipeline struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
@@ -40,7 +40,7 @@ type Stage map[string]any
 
 // #PipelineSubcommand — the arguments after the word `pipeline`, as `run` receives them in
 // `#RunInput.config`; the first names the operation: run, resume or schedule. `deadline` is no argument:
-// it is how long one call may take (D-PROTO-8), a minute, for the command only looks a pipeline up and refuses.
+// it is how long one call may take (D-PIPELINE-6), a minute, for the command only looks a pipeline up and refuses.
 type PipelineSubcommand struct {
 	Deadline string `yaml:"deadline,omitempty" json:"deadline"`
 
