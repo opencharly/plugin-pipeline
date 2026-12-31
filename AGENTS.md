@@ -2,7 +2,8 @@
 
 > The org rulebook is the umbrella [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md).
 > It governs this repo. This file adds the rules only this repo has; read the org rulebook first.
-> The D-numbers are rows of the umbrella's [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md).
+> The D-numbers are rows of the umbrella's [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md), and the
+> `pipeline` word's of this repository's [`DESIGN.md`](DESIGN.md).
 
 ## C0 for this repo
 
@@ -32,7 +33,7 @@ together. **Done when:** `TestTheRepositoryStatesWhatThePluginAnswers` passes.
 ## Core is the only way out
 
 *Enforces: C3.* **When:** the command needs to know something of the project. **Do:** ask core's host
-service (D-PROTO-13); never read or write a file of the project. **Done when:** `TestTheCommandRefuses`
+service (D-PIPELINE-7); never read or write a file of the project. **Done when:** `TestTheCommandRefuses`
 passes: its project has no files, only core's answers.
 
 ## The gate

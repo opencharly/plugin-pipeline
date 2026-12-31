@@ -34,7 +34,7 @@ _answerWord: [for w, _ in _answer {w}]
 	step:       {step!: [...schema.#DeploymentStep], #StageFields...} // a stage observes the host venue
 	pipeline:   {pipeline!: schema.#Ref @ref(pipeline), #StageFields...}
 	deployment: {deployment!: schema.#RefSet @ref(pod, vm, local, kubernetes), #StageFields...} // realize each, run its checks
-	candy:      {candy!: schema.#RefSet @ref(candy, box), #StageFields...} // D-CHK-3: check each candy on its `on:` entries
+	candy:      {candy!: schema.#RefSet @ref(candy, box), #StageFields...} // D-PIPELINE-2: check each candy on its `on:` entries
 	ask:        {ask!: #StageAsk, #StageFields...}
 }
 #Stage: or([for _, a in #StageAlt {a}])
