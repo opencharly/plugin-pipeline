@@ -20,7 +20,7 @@ type call struct {
 	ctx context.Context
 }
 
-// grammar is the whole command (D-FLOW-1, D-FLOW-3).
+// grammar is the whole command (D-PIPELINE-6).
 type grammar struct {
 	Run      runPipeline `cmd:"" help:"Run a pipeline"`
 	Resume   resume      `cmd:"" help:"Answer an ask that a paused run waits for"`

@@ -1,4 +1,4 @@
-// stage.cue — a pipeline's stage, as DESIGN.cue writes it (D-FLOW-1, D-FLOW-2, D-FLOW-3).
+// stage.cue — a pipeline's stage (D-PIPELINE-1, D-PIPELINE-2, D-PIPELINE-3, D-PIPELINE-4).
 //
 // The schema decides what one stage may be: exactly one arm, its fields, its words. What needs the
 // whole pipeline — an `after:` that names no stage, a cycle, a `lane:` or a `when:` that names no
@@ -11,7 +11,7 @@ import "github.com/opencharly/spec/schema"
 _onError: {fail: {}, continue: {}, skip: {}}
 _onErrorWord: [for w, _ in _onError {w}]
 
-// An ask's outcome: the words a run settles on when its gate is answered (D-FLOW-3).
+// An ask's outcome: the words a run settles on when its gate is answered (D-PIPELINE-4).
 _answer: {granted: {}, refused: {}, cancelled: {}}
 _answerWord: [for w, _ in _answer {w}]
 

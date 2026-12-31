@@ -16,7 +16,7 @@ import (
 )
 
 // TestTheRepositoryStatesWhatThePluginAnswers: core starts the plugin only when charly.yml names the
-// module and the words that the running plugin describes (D-PROTO-5).
+// module and the words that the running plugin describes.
 func TestTheRepositoryStatesWhatThePluginAnswers(t *testing.T) {
 	plugintest.Repository(t, plugintest.Start(t, "./cmd/serve", nil))
 }
@@ -52,7 +52,7 @@ func TestResolveAnswersTheBody(t *testing.T) {
 	}
 }
 
-// TestValidateNamesEachBrokenRule: D-FLOW-1's rules over the whole pipeline. Each case says what a
+// TestValidateNamesEachBrokenRule: D-PIPELINE-5's rules over the whole pipeline. Each case says what a
 // diagnostic must name, in order, and no more than that is reported.
 func TestValidateNamesEachBrokenRule(t *testing.T) {
 	plugin := plugintest.Start(t, "./cmd/serve", nil)
